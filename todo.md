@@ -84,3 +84,14 @@
 - [x] Display notification title, body, and icon
 - [x] Allow users to enable/disable notifications
 - [x] Test notification functionality
+
+## Price Alert Feature
+
+- [x] Add price alert input fields to each stock in the list
+- [x] Allow users to set upper and lower price targets
+- [x] Store price alerts in localStorage
+- [x] Check current prices against alerts
+- [x] Send notifications when price alerts are triggered
+- [x] Display alert status for each stock
+- [x] Allow users to edit or remove price alerts
+- [x] Test price alert functionality

@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 
@@ -10,6 +10,12 @@ interface Stock {
   quantity: number;
   purchasePrice: number;
   currentPrice: number;
+}
+
+interface PriceAlert {
+  symbol: string;
+  upperTarget?: number;
+  lowerTarget?: number;
 }
 
 interface ChartData {
@@ -151,6 +157,11 @@ export default function Home() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
   const [notifiedArticles, setNotifiedArticles] = useState<Set<string>>(new Set());
+  const [priceAlerts, setPriceAlerts] = useState<PriceAlert[]>([]);
+  const [expandedAlerts, setExpandedAlerts] = useState<Set<string>>(new Set());
+  const [alertUpperTarget, setAlertUpperTarget] = useState<{ [key: string]: string }>({});
+  const [alertLowerTarget, setAlertLowerTarget] = useState<{ [key: string]: string }>({});
+  const [triggeredAlerts, setTriggeredAlerts] = useState<Set<string>>(new Set());
 
   // Load stocks from localStorage on mount
   useEffect(() => {
@@ -185,11 +196,26 @@ export default function Home() {
       }
     }
 
+    // Load price alerts from localStorage
+    const savedPriceAlerts = localStorage.getItem("priceAlerts");
+    if (savedPriceAlerts) {
+      try {
+        setPriceAlerts(JSON.parse(savedPriceAlerts));
+      } catch (e) {
+        console.error("Error loading price alerts:", e);
+      }
+    }
+
     // Check notification permission
     if ("Notification" in window) {
       setNotificationPermission(Notification.permission);
     }
   }, []);
+
+  // Check price alerts when stocks update
+  useEffect(() => {
+    checkPriceAlerts();
+  }, [stocks]);
 
   // Request notification permission
   const requestNotificationPermission = async () => {
@@ -226,6 +252,45 @@ export default function Home() {
         ...options,
       });
     }
+  };
+
+  // Check price alerts
+  const checkPriceAlerts = () => {
+    if (!notificationsEnabled || Notification.permission !== "granted") return;
+
+    priceAlerts.forEach((alert) => {
+      const stock = stocks.find((s) => s.symbol === alert.symbol);
+      if (!stock) return;
+
+      const alertId = `${alert.symbol}-${alert.upperTarget}-${alert.lowerTarget}`;
+
+      // Skip if already triggered
+      if (triggeredAlerts.has(alertId)) return;
+
+      let triggered = false;
+      let message = "";
+
+      if (alert.upperTarget && stock.currentPrice >= alert.upperTarget) {
+        triggered = true;
+        message = `reached $${alert.upperTarget}`;
+      } else if (alert.lowerTarget && stock.currentPrice <= alert.lowerTarget) {
+        triggered = true;
+        message = `dropped to $${alert.lowerTarget}`;
+      }
+
+      if (triggered) {
+        sendNotification(`🚨 ${stock.symbol} Price Alert`, {
+          body: `${stock.symbol} ${message}. Current price: $${stock.currentPrice.toFixed(2)}`,
+          tag: stock.symbol,
+          requireInteraction: true,
+        });
+
+        // Mark as triggered
+        const updatedTriggered = new Set(triggeredAlerts);
+        updatedTriggered.add(alertId);
+        setTriggeredAlerts(updatedTriggered);
+      }
+    });
   };
 
   // Check for major news and send notifications
@@ -360,6 +425,50 @@ export default function Home() {
   const handleChartTypeChange = (type: ChartType) => {
     setChartType(type);
     localStorage.setItem("chartType", type);
+  };
+
+  const handleSetPriceAlert = (stockSymbol: string) => {
+    const upperValue = alertUpperTarget[stockSymbol];
+    const lowerValue = alertLowerTarget[stockSymbol];
+
+    if (!upperValue && !lowerValue) {
+      return;
+    }
+
+    const upperNum = upperValue ? parseFloat(upperValue) : undefined;
+    const lowerNum = lowerValue ? parseFloat(lowerValue) : undefined;
+
+    if ((upperNum && isNaN(upperNum)) || (lowerNum && isNaN(lowerNum))) {
+      return;
+    }
+
+    // Remove existing alert for this symbol
+    const updatedAlerts = priceAlerts.filter((a) => a.symbol !== stockSymbol);
+
+    // Add new alert
+    updatedAlerts.push({
+      symbol: stockSymbol,
+      upperTarget: upperNum,
+      lowerTarget: lowerNum,
+    });
+
+    setPriceAlerts(updatedAlerts);
+    localStorage.setItem("priceAlerts", JSON.stringify(updatedAlerts));
+
+    // Clear input fields
+    setAlertUpperTarget({ ...alertUpperTarget, [stockSymbol]: "" });
+    setAlertLowerTarget({ ...alertLowerTarget, [stockSymbol]: "" });
+
+    // Collapse the alert form
+    const updated = new Set(expandedAlerts);
+    updated.delete(stockSymbol);
+    setExpandedAlerts(updated);
+  };
+
+  const handleRemovePriceAlert = (stockSymbol: string) => {
+    const updatedAlerts = priceAlerts.filter((a) => a.symbol !== stockSymbol);
+    setPriceAlerts(updatedAlerts);
+    localStorage.setItem("priceAlerts", JSON.stringify(updatedAlerts));
   };
 
   const getSortedStocks = () => {
@@ -842,13 +951,15 @@ export default function Home() {
               {getFilteredAndSortedStocks().map((stock, index) => {
                 const profitLoss = calculateProfitLoss(stock);
                 const isProfit = profitLoss >= 0;
+                const alert = priceAlerts.find((a) => a.symbol === stock.symbol);
+                const isAlertExpanded = expandedAlerts.has(stock.symbol);
 
                 return (
                   <div
                     key={index}
                     className="border-t border-border pt-4 first:border-t-0 first:pt-0"
                   >
-                    <div className="space-y-1 text-sm">
+                    <div className="space-y-1 text-sm mb-4">
                       <p>
                         <span className="font-medium">Symbol:</span> {stock.symbol}
                       </p>
@@ -871,6 +982,101 @@ export default function Home() {
                         <span className="font-medium">Profit/Loss:</span>{" "}
                         {profitLoss.toFixed(2)}
                       </p>
+                    </div>
+
+                    {/* Price Alert Section */}
+                    <div className="bg-muted/50 p-4 rounded-lg">
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                          <span className="text-sm font-medium">Price Alert</span>
+                        </div>
+                        <div className="flex gap-2">
+                          {alert && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleRemovePriceAlert(stock.symbol)}
+                              className="text-red-600 hover:text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              const updated = new Set(expandedAlerts);
+                              if (updated.has(stock.symbol)) {
+                                updated.delete(stock.symbol);
+                              } else {
+                                updated.add(stock.symbol);
+                              }
+                              setExpandedAlerts(updated);
+                            }}
+                          >
+                            {isAlertExpanded ? "Hide" : "Set Alert"}
+                          </Button>
+                        </div>
+                      </div>
+
+                      {alert && (
+                        <div className="mb-3 p-2 bg-green-100 dark:bg-green-900/20 rounded text-sm">
+                          <p className="text-green-800 dark:text-green-200">
+                            Alert set: {alert.upperTarget && `Upper: $${alert.upperTarget.toFixed(2)}`}
+                            {alert.upperTarget && alert.lowerTarget && " | "}
+                            {alert.lowerTarget && `Lower: $${alert.lowerTarget.toFixed(2)}`}
+                          </p>
+                        </div>
+                      )}
+
+                      {isAlertExpanded && (
+                        <div className="space-y-3">
+                          <div>
+                            <label className="block text-xs text-muted-foreground mb-1">
+                              Upper Target Price (optional)
+                            </label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              placeholder="e.g., 200.00"
+                              value={alertUpperTarget[stock.symbol] || ""}
+                              onChange={(e) =>
+                                setAlertUpperTarget({
+                                  ...alertUpperTarget,
+                                  [stock.symbol]: e.target.value,
+                                })
+                              }
+                              className="w-full"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-muted-foreground mb-1">
+                              Lower Target Price (optional)
+                            </label>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              placeholder="e.g., 150.00"
+                              value={alertLowerTarget[stock.symbol] || ""}
+                              onChange={(e) =>
+                                setAlertLowerTarget({
+                                  ...alertLowerTarget,
+                                  [stock.symbol]: e.target.value,
+                                })
+                              }
+                              className="w-full"
+                            />
+                          </div>
+                          <Button
+                            size="sm"
+                            onClick={() => handleSetPriceAlert(stock.symbol)}
+                            className="w-full"
+                          >
+                            Set Price Alert
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
