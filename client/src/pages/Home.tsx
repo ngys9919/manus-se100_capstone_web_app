@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download } from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface Stock {
@@ -140,6 +140,48 @@ export default function Home() {
     return filtered;
   };
 
+  const exportToCSV = () => {
+    if (stocks.length === 0) {
+      return;
+    }
+
+    // Create CSV header
+    const headers = ["Symbol", "Quantity", "Purchase Price", "Current Price", "Profit/Loss"];
+    
+    // Create CSV rows
+    const rows = stocks.map((stock) => {
+      const profitLoss = calculateProfitLoss(stock);
+      return [
+        stock.symbol,
+        stock.quantity.toString(),
+        stock.purchasePrice.toFixed(2),
+        stock.currentPrice.toFixed(2),
+        profitLoss.toFixed(2),
+      ];
+    });
+
+    // Combine headers and rows
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((row) => row.join(",")),
+    ].join("\n");
+
+    // Create blob and download
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    
+    // Generate filename with timestamp
+    const timestamp = new Date().toISOString().split("T")[0];
+    link.setAttribute("href", url);
+    link.setAttribute("download", `portfolio_${timestamp}.csv`);
+    link.style.visibility = "hidden";
+    
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   const SortButton = ({ field, label }: { field: SortField; label: string }) => {
     const isActive = sortField === field;
     return (
@@ -236,6 +278,15 @@ export default function Home() {
                 <SortButton field="symbol" label="Symbol" />
                 <SortButton field="quantity" label="Quantity" />
                 <SortButton field="profitLoss" label="Profit/Loss" />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={exportToCSV}
+                  className="flex items-center gap-2"
+                >
+                  <Download className="h-4 w-4" />
+                  Export CSV
+                </Button>
               </div>
             )}
           </div>

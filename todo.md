@@ -31,3 +31,12 @@
 - [x] Display search results dynamically
 - [x] Handle empty search results
 - [x] Test search functionality
+
+## CSV Export Feature
+
+- [x] Add export button to the stock list section
+- [x] Implement CSV generation from stock data
+- [x] Include headers (Symbol, Quantity, Purchase Price, Current Price, Profit/Loss)
+- [x] Format numbers correctly in CSV
+- [x] Trigger file download with timestamp
+- [x] Test CSV export functionality
