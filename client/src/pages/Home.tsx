@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 
@@ -120,6 +120,8 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [chartType, setChartType] = useState<ChartType>("pie");
   const [news, setNews] = useState<NewsArticle[]>([]);
+  const [lastRefreshTime, setLastRefreshTime] = useState<Date | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   // Load stocks from localStorage on mount
   useEffect(() => {
@@ -139,16 +141,46 @@ export default function Home() {
     }
   }, []);
 
+  // Function to refresh news
+  const refreshNews = (stocksList: Stock[] = stocks) => {
+    setIsRefreshing(true);
+    // Simulate network delay
+    setTimeout(() => {
+      if (stocksList.length > 0) {
+        const symbols = stocksList.map((s) => s.symbol);
+        const mockNews = generateMockNews(symbols);
+        setNews(mockNews);
+        setLastRefreshTime(new Date());
+      }
+      setIsRefreshing(false);
+    }, 300);
+  };
+
   // Fetch news when stocks change
   useEffect(() => {
     if (stocks.length > 0) {
-      const symbols = stocks.map((s) => s.symbol);
-      const mockNews = generateMockNews(symbols);
-      setNews(mockNews);
+      refreshNews(stocks);
     } else {
       setNews([]);
+      setLastRefreshTime(null);
     }
   }, [stocks]);
+
+  // Auto-refresh news every 15 minutes
+  useEffect(() => {
+    if (stocks.length === 0) return;
+
+    // Refresh immediately on mount
+    refreshNews();
+
+    // Set up interval for auto-refresh every 15 minutes (900000 ms)
+    const refreshInterval = setInterval(() => {
+      refreshNews();
+    }, 900000); // 15 minutes
+
+    // Cleanup interval on unmount
+    return () => clearInterval(refreshInterval);
+  }, [stocks.length]);
 
   // Fetch current price for a stock symbol (simulated for demo)
   const fetchCurrentPrice = async (stockSymbol: string, purchasePrice: number): Promise<number> => {
@@ -346,6 +378,23 @@ export default function Home() {
     } else {
       return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
     }
+  };
+
+  const formatRefreshTime = (date: Date | null) => {
+    if (!date) return "Never";
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    
+    if (diffMins < 1) return "Just now";
+    if (diffMins === 1) return "1 minute ago";
+    if (diffMins < 60) return `${diffMins} minutes ago`;
+    
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours === 1) return "1 hour ago";
+    if (diffHours < 24) return `${diffHours} hours ago`;
+    
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
   const chartData = getChartData();
@@ -548,9 +597,26 @@ export default function Home() {
         {/* News Feed Section */}
         {stocks.length > 0 && news.length > 0 && (
           <div className="mb-12 p-6 border border-border rounded-lg bg-card">
-            <div className="flex items-center gap-2 mb-6">
-              <Newspaper className="h-5 w-5" />
-              <h2 className="text-xl font-semibold">Financial News</h2>
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-2">
+                <Newspaper className="h-5 w-5" />
+                <h2 className="text-xl font-semibold">Financial News</h2>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-muted-foreground">
+                  Last updated: {formatRefreshTime(lastRefreshTime)}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => refreshNews()}
+                  disabled={isRefreshing}
+                  className="flex items-center gap-2"
+                >
+                  <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                  {isRefreshing ? "Refreshing..." : "Refresh"}
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-4">

@@ -67,3 +67,11 @@
 - [x] Add links to full articles
 - [x] Style news feed to match light/dark theme
 - [x] Test news feed functionality
+
+## Auto-Refresh Feature for News Feed
+
+- [x] Implement 15-minute auto-refresh interval for news feed
+- [x] Add visual indicator showing last refresh time
+- [x] Add manual refresh button for immediate updates
+- [x] Preserve user preferences during refresh
+- [x] Test auto-refresh functionality
