@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 
@@ -15,6 +15,16 @@ interface Stock {
 interface ChartData {
   name: string;
   value: number;
+}
+
+interface NewsArticle {
+  id: string;
+  title: string;
+  description: string;
+  url: string;
+  source: string;
+  publishedAt: string;
+  symbol: string;
 }
 
 type SortField = "symbol" | "quantity" | "profitLoss" | null;
@@ -35,6 +45,70 @@ const COLORS = [
   "#6366f1", // indigo
 ];
 
+// Mock financial news data - in production, this would come from a real API
+const generateMockNews = (symbols: string[]): NewsArticle[] => {
+  const newsTemplates = [
+    {
+      title: "{symbol} announces strong quarterly earnings",
+      description: "The company reported better-than-expected earnings for the quarter, driving investor confidence.",
+      source: "Financial Times",
+    },
+    {
+      title: "{symbol} stock rises on new product launch",
+      description: "Investors respond positively to the announcement of innovative new products in the pipeline.",
+      source: "Bloomberg",
+    },
+    {
+      title: "Analyst upgrades {symbol} to buy rating",
+      description: "A major investment bank upgraded the stock, citing strong fundamentals and growth potential.",
+      source: "MarketWatch",
+    },
+    {
+      title: "{symbol} expands into new markets",
+      description: "The company announced expansion plans into emerging markets, signaling growth opportunities.",
+      source: "Reuters",
+    },
+    {
+      title: "{symbol} partners with industry leader",
+      description: "Strategic partnership announced to strengthen market position and drive innovation.",
+      source: "Yahoo Finance",
+    },
+    {
+      title: "{symbol} beats revenue expectations",
+      description: "Latest quarterly report shows revenue growth exceeding analyst expectations.",
+      source: "CNBC",
+    },
+  ];
+
+  const news: NewsArticle[] = [];
+  let id = 0;
+
+  symbols.forEach((symbol) => {
+    // Generate 2-3 news items per symbol
+    const newsCount = Math.floor(Math.random() * 2) + 2;
+    for (let i = 0; i < newsCount; i++) {
+      const template = newsTemplates[Math.floor(Math.random() * newsTemplates.length)];
+      const daysAgo = Math.floor(Math.random() * 7) + 1;
+      const date = new Date();
+      date.setDate(date.getDate() - daysAgo);
+
+      news.push({
+        id: `${symbol}-${id}`,
+        title: template.title.replace("{symbol}", symbol),
+        description: template.description,
+        url: `https://example.com/news/${symbol}-${id}`,
+        source: template.source,
+        publishedAt: date.toISOString(),
+        symbol: symbol,
+      });
+      id++;
+    }
+  });
+
+  // Sort by date descending
+  return news.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+};
+
 export default function Home() {
   const { theme, toggleTheme } = useTheme();
   const [stocks, setStocks] = useState<Stock[]>([]);
@@ -45,6 +119,7 @@ export default function Home() {
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
   const [searchQuery, setSearchQuery] = useState("");
   const [chartType, setChartType] = useState<ChartType>("pie");
+  const [news, setNews] = useState<NewsArticle[]>([]);
 
   // Load stocks from localStorage on mount
   useEffect(() => {
@@ -63,6 +138,17 @@ export default function Home() {
       setChartType(savedChartType);
     }
   }, []);
+
+  // Fetch news when stocks change
+  useEffect(() => {
+    if (stocks.length > 0) {
+      const symbols = stocks.map((s) => s.symbol);
+      const mockNews = generateMockNews(symbols);
+      setNews(mockNews);
+    } else {
+      setNews([]);
+    }
+  }, [stocks]);
 
   // Fetch current price for a stock symbol (simulated for demo)
   const fetchCurrentPrice = async (stockSymbol: string, purchasePrice: number): Promise<number> => {
@@ -245,6 +331,21 @@ export default function Home() {
         )}
       </Button>
     );
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    if (date.toDateString() === today.toDateString()) {
+      return "Today";
+    } else if (date.toDateString() === yesterday.toDateString()) {
+      return "Yesterday";
+    } else {
+      return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    }
   };
 
   const chartData = getChartData();
@@ -440,6 +541,47 @@ export default function Home() {
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* News Feed Section */}
+        {stocks.length > 0 && news.length > 0 && (
+          <div className="mb-12 p-6 border border-border rounded-lg bg-card">
+            <div className="flex items-center gap-2 mb-6">
+              <Newspaper className="h-5 w-5" />
+              <h2 className="text-xl font-semibold">Financial News</h2>
+            </div>
+
+            <div className="space-y-4">
+              {news.slice(0, 5).map((article) => (
+                <div
+                  key={article.id}
+                  className="border-b border-border pb-4 last:border-b-0 last:pb-0 hover:bg-muted/50 p-3 rounded transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="inline-block px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-100 text-xs font-semibold rounded">
+                          {article.symbol}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{formatDate(article.publishedAt)}</span>
+                      </div>
+                      <h3 className="font-semibold text-sm mb-1 line-clamp-2">{article.title}</h3>
+                      <p className="text-sm text-muted-foreground line-clamp-2">{article.description}</p>
+                      <p className="text-xs text-muted-foreground mt-2">{article.source}</p>
+                    </div>
+                    <a
+                      href={article.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-shrink-0 mt-1"
+                    >
+                      <ExternalLink className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+                    </a>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         )}

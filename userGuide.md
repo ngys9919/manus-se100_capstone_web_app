@@ -40,6 +40,9 @@ A search field appears below the sort buttons when you have stocks in your portf
 **Viewing Asset Allocation:**
 Once you add stocks to your portfolio, an Asset Allocation section appears above the stock list. This section displays an interactive visualization showing how your portfolio is distributed across different stocks. You can toggle between two chart types using the buttons in the top-right of the section. The Pie Chart view shows each stock's percentage of your total portfolio value with color-coded slices. The Bar Chart view displays the absolute dollar value of each holding as vertical bars. Hover over any chart element to see exact values. The right side always shows a summary of your total portfolio value and a breakdown of each holding's percentage allocation. Your chart preference is saved automatically.
 
+**Viewing Financial News:**
+When you have stocks in your portfolio, a Financial News section appears showing recent news related to your holdings. Each news article displays the relevant stock symbol, publication date, headline, and a brief description. Click the external link icon on the right side of any article to read the full story. The news feed automatically updates to show articles related to your current portfolio stocks and sorts them by most recent first.
+
 **Exporting Your Portfolio:**
 Click the "Export CSV" button next to the sort buttons to download your entire portfolio as a CSV file. The file includes all stock data with columns for symbol, quantity, purchase price, current price, and profit/loss. The file is automatically named with today's date (e.g., portfolio_2025-11-01.csv) and can be opened in Excel or any spreadsheet application.
 

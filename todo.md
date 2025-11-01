@@ -57,3 +57,13 @@
 - [x] Implement bar chart visualization for asset allocation
 - [x] Persist chart preference in localStorage
 - [x] Test chart toggle functionality
+
+## Financial News Feed Feature
+
+- [x] Add news feed section to display financial news
+- [x] Integrate with financial news API (NewsAPI or similar)
+- [x] Filter news by portfolio stock symbols
+- [x] Display news articles with title, source, and date
+- [x] Add links to full articles
+- [x] Style news feed to match light/dark theme
+- [x] Test news feed functionality
