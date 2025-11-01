@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, ArrowUpDown } from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface Stock {
@@ -11,12 +11,17 @@ interface Stock {
   currentPrice: number;
 }
 
+type SortField = "symbol" | "quantity" | "profitLoss" | null;
+type SortOrder = "asc" | "desc";
+
 export default function Home() {
   const { theme, toggleTheme } = useTheme();
   const [stocks, setStocks] = useState<Stock[]>([]);
   const [symbol, setSymbol] = useState("");
   const [quantity, setQuantity] = useState("");
   const [boughtAt, setBoughtAt] = useState("");
+  const [sortField, setSortField] = useState<SortField>(null);
+  const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
 
   // Load stocks from localStorage on mount
   useEffect(() => {
@@ -68,6 +73,74 @@ export default function Home() {
 
   const calculateProfitLoss = (stock: Stock) => {
     return (stock.currentPrice - stock.purchasePrice) * stock.quantity;
+  };
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      // Toggle sort order if clicking the same field
+      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+    } else {
+      // Set new sort field and reset to ascending
+      setSortField(field);
+      setSortOrder("asc");
+    }
+  };
+
+  const getSortedStocks = () => {
+    if (!sortField) return stocks;
+
+    const sorted = [...stocks].sort((a, b) => {
+      let aValue: string | number;
+      let bValue: string | number;
+
+      switch (sortField) {
+        case "symbol":
+          aValue = a.symbol;
+          bValue = b.symbol;
+          break;
+        case "quantity":
+          aValue = a.quantity;
+          bValue = b.quantity;
+          break;
+        case "profitLoss":
+          aValue = calculateProfitLoss(a);
+          bValue = calculateProfitLoss(b);
+          break;
+        default:
+          return 0;
+      }
+
+      if (typeof aValue === "string" && typeof bValue === "string") {
+        return sortOrder === "asc"
+          ? aValue.localeCompare(bValue)
+          : bValue.localeCompare(aValue);
+      }
+
+      if (typeof aValue === "number" && typeof bValue === "number") {
+        return sortOrder === "asc" ? aValue - bValue : bValue - aValue;
+      }
+
+      return 0;
+    });
+
+    return sorted;
+  };
+
+  const SortButton = ({ field, label }: { field: SortField; label: string }) => {
+    const isActive = sortField === field;
+    return (
+      <Button
+        variant={isActive ? "default" : "outline"}
+        size="sm"
+        onClick={() => handleSort(field)}
+        className="flex items-center gap-2"
+      >
+        {label}
+        {isActive && (
+          <ArrowUpDown className={`h-4 w-4 ${sortOrder === "desc" ? "rotate-180" : ""}`} />
+        )}
+      </Button>
+    );
   };
 
   return (
@@ -142,12 +215,22 @@ export default function Home() {
 
         {/* Stock List */}
         <div>
-          <h2 className="text-xl font-semibold mb-4">Stock List</h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-semibold">Stock List</h2>
+            {stocks.length > 0 && (
+              <div className="flex gap-2 flex-wrap">
+                <SortButton field="symbol" label="Symbol" />
+                <SortButton field="quantity" label="Quantity" />
+                <SortButton field="profitLoss" label="Profit/Loss" />
+              </div>
+            )}
+          </div>
+
           {stocks.length === 0 ? (
             <p className="text-muted-foreground">No stocks added</p>
           ) : (
             <div className="space-y-6">
-              {stocks.map((stock, index) => {
+              {getSortedStocks().map((stock, index) => {
                 const profitLoss = calculateProfitLoss(stock);
                 const isProfit = profitLoss >= 0;
 

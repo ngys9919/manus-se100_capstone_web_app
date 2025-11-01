@@ -15,3 +15,11 @@
 - [x] Ensure responsive layout
 - [x] Add form validation
 - [x] Test all functionality
+
+## Sorting Feature
+
+- [x] Add sorting buttons/dropdown for stock list
+- [x] Implement sort by symbol (A-Z)
+- [x] Implement sort by quantity (ascending/descending)
+- [x] Implement sort by profit/loss (ascending/descending)
+- [x] Test sorting functionality
