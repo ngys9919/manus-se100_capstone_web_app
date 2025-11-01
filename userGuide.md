@@ -37,6 +37,9 @@ When you have stocks in your portfolio, three sort buttons appear above the list
 **Searching for Stocks:**
 A search field appears below the sort buttons when you have stocks in your portfolio. Type a stock symbol or partial symbol to instantly filter your list. For example, typing "AAPL" shows only Apple stocks, and typing "GOO" shows Google stocks. Click the X button in the search field to clear your search and view all stocks again.
 
+**Viewing Asset Allocation:**
+Once you add stocks to your portfolio, an "Asset Allocation" section appears above the stock list. This section displays an interactive pie chart showing how your portfolio is distributed across different stocks. Each slice represents a stock's percentage of your total portfolio value. Hover over any slice to see the exact dollar amount. The right side shows a summary of your total portfolio value and a breakdown of each holding's percentage allocation.
+
 **Exporting Your Portfolio:**
 Click the "Export CSV" button next to the sort buttons to download your entire portfolio as a CSV file. The file includes all stock data with columns for symbol, quantity, purchase price, current price, and profit/loss. The file is automatically named with today's date (e.g., portfolio_2025-11-01.csv) and can be opened in Excel or any spreadsheet application.
 

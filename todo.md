@@ -40,3 +40,13 @@
 - [x] Format numbers correctly in CSV
 - [x] Trigger file download with timestamp
 - [x] Test CSV export functionality
+
+## Pie Chart Visualization Feature
+
+- [x] Install charting library (Recharts)
+- [x] Create pie chart component for asset allocation
+- [x] Calculate portfolio value for each stock
+- [x] Display pie chart with stock symbols and percentages
+- [x] Add legend to the pie chart
+- [x] Style chart to match light/dark theme
+- [x] Test pie chart functionality

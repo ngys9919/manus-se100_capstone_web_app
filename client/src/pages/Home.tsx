@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Moon, Sun, ArrowUpDown, X, Download } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer } from "recharts";
 
 interface Stock {
   symbol: string;
@@ -11,8 +12,27 @@ interface Stock {
   currentPrice: number;
 }
 
+interface ChartData {
+  name: string;
+  value: number;
+}
+
 type SortField = "symbol" | "quantity" | "profitLoss" | null;
 type SortOrder = "asc" | "desc";
+
+// Color palette for pie chart
+const COLORS = [
+  "#3b82f6", // blue
+  "#ef4444", // red
+  "#10b981", // green
+  "#f59e0b", // amber
+  "#8b5cf6", // purple
+  "#ec4899", // pink
+  "#06b6d4", // cyan
+  "#14b8a6", // teal
+  "#f97316", // orange
+  "#6366f1", // indigo
+];
 
 export default function Home() {
   const { theme, toggleTheme } = useTheme();
@@ -74,6 +94,10 @@ export default function Home() {
 
   const calculateProfitLoss = (stock: Stock) => {
     return (stock.currentPrice - stock.purchasePrice) * stock.quantity;
+  };
+
+  const calculatePortfolioValue = (stock: Stock) => {
+    return stock.currentPrice * stock.quantity;
   };
 
   const handleSort = (field: SortField) => {
@@ -140,6 +164,17 @@ export default function Home() {
     return filtered;
   };
 
+  const getChartData = (): ChartData[] => {
+    return stocks.map((stock) => ({
+      name: stock.symbol,
+      value: calculatePortfolioValue(stock),
+    }));
+  };
+
+  const getTotalPortfolioValue = () => {
+    return stocks.reduce((sum, stock) => sum + calculatePortfolioValue(stock), 0);
+  };
+
   const exportToCSV = () => {
     if (stocks.length === 0) {
       return;
@@ -199,6 +234,9 @@ export default function Home() {
     );
   };
 
+  const chartData = getChartData();
+  const isDarkTheme = theme === "dark";
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Theme Toggle Button */}
@@ -217,7 +255,7 @@ export default function Home() {
         </Button>
       </div>
 
-      <div className="container max-w-5xl py-12 px-4">
+      <div className="container max-w-6xl py-12 px-4">
         {/* Header */}
         <div className="flex items-center justify-center gap-3 mb-12">
           <span className="text-4xl">😎</span>
@@ -268,6 +306,74 @@ export default function Home() {
             Add
           </Button>
         </div>
+
+        {/* Pie Chart Section */}
+        {stocks.length > 0 && (
+          <div className="mb-12 p-6 border border-border rounded-lg bg-card">
+            <h2 className="text-xl font-semibold mb-6">Asset Allocation</h2>
+            <div className="flex flex-col lg:flex-row items-center justify-center gap-8">
+              <div className="w-full lg:w-1/2">
+                <ResponsiveContainer width="100%" height={300}>
+                  <PieChart>
+                    <Pie
+                      data={chartData}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={false}
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      outerRadius={100}
+                      fill="#8884d8"
+                      dataKey="value"
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(value) => `$${(value as number).toFixed(2)}`}
+                      contentStyle={{
+                        backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
+                        border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
+                        borderRadius: "0.375rem",
+                        color: isDarkTheme ? "#f3f4f6" : "#111827",
+                      }}
+                    />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="w-full lg:w-1/2 space-y-4">
+                <div className="space-y-2">
+                  <h3 className="font-semibold text-lg">Portfolio Summary</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Total Portfolio Value: <span className="font-bold text-foreground">${getTotalPortfolioValue().toFixed(2)}</span>
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <h4 className="font-medium">Holdings:</h4>
+                  <div className="space-y-1">
+                    {stocks.map((stock, index) => {
+                      const value = calculatePortfolioValue(stock);
+                      const percentage = (value / getTotalPortfolioValue()) * 100;
+                      return (
+                        <div key={index} className="flex justify-between text-sm">
+                          <span className="flex items-center gap-2">
+                            <div
+                              className="w-3 h-3 rounded-full"
+                              style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                            ></div>
+                            {stock.symbol}
+                          </span>
+                          <span className="text-muted-foreground">{percentage.toFixed(1)}%</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Stock List */}
         <div>
