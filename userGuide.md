@@ -31,6 +31,12 @@ Enter the stock symbol in the "Stock" field (for example, AAPL or GOOGL). Fill i
 **Viewing Portfolio:**
 Your stocks appear in the "Stock List" section below the form. Each entry shows the symbol, quantity, purchase price, and current price. The profit or loss displays in green for gains and red for losses. The calculation updates automatically based on simulated current prices.
 
+**Sorting Your Stocks:**
+When you have stocks in your portfolio, three sort buttons appear above the list. Click "Symbol" to sort alphabetically by stock ticker. Click "Quantity" to sort by the number of shares you own. Click "Profit/Loss" to sort by your gains or losses. Click any button again to reverse the sort order from ascending to descending.
+
+**Searching for Stocks:**
+A search field appears below the sort buttons when you have stocks in your portfolio. Type a stock symbol or partial symbol to instantly filter your list. For example, typing "AAPL" shows only Apple stocks, and typing "GOO" shows Google stocks. Click the X button in the search field to clear your search and view all stocks again.
+
 **Switching Themes:**
 Click the moon or sun icon in the top-right corner to toggle between light and dark modes. Your preference persists across browser sessions through local storage.
 

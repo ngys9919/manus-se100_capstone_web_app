@@ -23,3 +23,11 @@
 - [x] Implement sort by quantity (ascending/descending)
 - [x] Implement sort by profit/loss (ascending/descending)
 - [x] Test sorting functionality
+
+## Search Feature
+
+- [x] Add search input field for filtering stocks by symbol
+- [x] Implement real-time search filtering
+- [x] Display search results dynamically
+- [x] Handle empty search results
+- [x] Test search functionality

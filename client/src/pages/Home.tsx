@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 interface Stock {
@@ -22,6 +22,7 @@ export default function Home() {
   const [boughtAt, setBoughtAt] = useState("");
   const [sortField, setSortField] = useState<SortField>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Load stocks from localStorage on mount
   useEffect(() => {
@@ -126,6 +127,19 @@ export default function Home() {
     return sorted;
   };
 
+  const getFilteredAndSortedStocks = () => {
+    let filtered = getSortedStocks();
+    
+    if (searchQuery.trim()) {
+      const query = searchQuery.trim().toUpperCase();
+      filtered = filtered.filter((stock) =>
+        stock.symbol.includes(query)
+      );
+    }
+    
+    return filtered;
+  };
+
   const SortButton = ({ field, label }: { field: SortField; label: string }) => {
     const isActive = sortField === field;
     return (
@@ -215,7 +229,7 @@ export default function Home() {
 
         {/* Stock List */}
         <div>
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
             <h2 className="text-xl font-semibold">Stock List</h2>
             {stocks.length > 0 && (
               <div className="flex gap-2 flex-wrap">
@@ -226,11 +240,36 @@ export default function Home() {
             )}
           </div>
 
+          {/* Search Bar */}
+          {stocks.length > 0 && (
+            <div className="mb-6 relative">
+              <Input
+                type="text"
+                placeholder="Search by stock symbol (e.g., AAPL, GOOGL)..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pr-10"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          )}
+
           {stocks.length === 0 ? (
             <p className="text-muted-foreground">No stocks added</p>
+          ) : getFilteredAndSortedStocks().length === 0 ? (
+            <p className="text-muted-foreground">
+              No stocks found matching "{searchQuery}"
+            </p>
           ) : (
             <div className="space-y-6">
-              {getSortedStocks().map((stock, index) => {
+              {getFilteredAndSortedStocks().map((stock, index) => {
                 const profitLoss = calculateProfitLoss(stock);
                 const isProfit = profitLoss >= 0;
 
