@@ -43,6 +43,9 @@ Once you add stocks to your portfolio, an Asset Allocation section appears above
 **Viewing Financial News:**
 When you have stocks in your portfolio, a Financial News section appears showing recent news related to your holdings. Each news article displays the relevant stock symbol, publication date, headline, and a brief description. Click the external link icon on the right side of any article to read the full story. The news feed automatically updates to show articles related to your current portfolio stocks and sorts them by most recent first. The news feed refreshes automatically every 15 minutes to keep you updated with the latest financial news. You can also click the "Refresh" button to manually update the news immediately. The last refresh time is displayed next to the refresh button.
 
+**Browser Notifications:**
+Click the bell icon in the top-right corner to enable browser notifications. Once enabled, you'll receive notifications whenever major news events occur for stocks in your portfolio. Major news includes earnings announcements, analyst upgrades, partnerships, and other significant events. Notifications are sent automatically when the news feed refreshes, and each notification includes the stock symbol and news headline. Your notification preference is saved automatically.
+
 **Exporting Your Portfolio:**
 Click the "Export CSV" button next to the sort buttons to download your entire portfolio as a CSV file. The file includes all stock data with columns for symbol, quantity, purchase price, current price, and profit/loss. The file is automatically named with today's date (e.g., portfolio_2025-11-01.csv) and can be opened in Excel or any spreadsheet application.
 

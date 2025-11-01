@@ -75,3 +75,12 @@
 - [x] Add manual refresh button for immediate updates
 - [x] Preserve user preferences during refresh
 - [x] Test auto-refresh functionality
+
+## Browser Notification Feature
+
+- [x] Request browser notification permission from user
+- [x] Identify major news events (earnings, upgrades, partnerships)
+- [x] Send browser notifications for major news
+- [x] Display notification title, body, and icon
+- [x] Allow users to enable/disable notifications
+- [x] Test notification functionality

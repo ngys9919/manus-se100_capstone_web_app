@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 
@@ -25,6 +25,7 @@ interface NewsArticle {
   source: string;
   publishedAt: string;
   symbol: string;
+  isMajor?: boolean;
 }
 
 type SortField = "symbol" | "quantity" | "profitLoss" | null;
@@ -45,6 +46,24 @@ const COLORS = [
   "#6366f1", // indigo
 ];
 
+// Major news keywords
+const MAJOR_NEWS_KEYWORDS = [
+  "earnings",
+  "upgrade",
+  "downgrade",
+  "acquisition",
+  "merger",
+  "partnership",
+  "breakthrough",
+  "record",
+  "bankruptcy",
+  "scandal",
+  "regulatory",
+  "lawsuit",
+  "ipo",
+  "split",
+];
+
 // Mock financial news data - in production, this would come from a real API
 const generateMockNews = (symbols: string[]): NewsArticle[] => {
   const newsTemplates = [
@@ -52,31 +71,37 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       title: "{symbol} announces strong quarterly earnings",
       description: "The company reported better-than-expected earnings for the quarter, driving investor confidence.",
       source: "Financial Times",
+      isMajor: true,
     },
     {
       title: "{symbol} stock rises on new product launch",
       description: "Investors respond positively to the announcement of innovative new products in the pipeline.",
       source: "Bloomberg",
+      isMajor: false,
     },
     {
       title: "Analyst upgrades {symbol} to buy rating",
       description: "A major investment bank upgraded the stock, citing strong fundamentals and growth potential.",
       source: "MarketWatch",
+      isMajor: true,
     },
     {
       title: "{symbol} expands into new markets",
       description: "The company announced expansion plans into emerging markets, signaling growth opportunities.",
       source: "Reuters",
+      isMajor: false,
     },
     {
       title: "{symbol} partners with industry leader",
       description: "Strategic partnership announced to strengthen market position and drive innovation.",
       source: "Yahoo Finance",
+      isMajor: true,
     },
     {
       title: "{symbol} beats revenue expectations",
       description: "Latest quarterly report shows revenue growth exceeding analyst expectations.",
       source: "CNBC",
+      isMajor: true,
     },
   ];
 
@@ -100,6 +125,7 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
         source: template.source,
         publishedAt: date.toISOString(),
         symbol: symbol,
+        isMajor: template.isMajor,
       });
       id++;
     }
@@ -122,6 +148,9 @@ export default function Home() {
   const [news, setNews] = useState<NewsArticle[]>([]);
   const [lastRefreshTime, setLastRefreshTime] = useState<Date | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
+  const [notifiedArticles, setNotifiedArticles] = useState<Set<string>>(new Set());
 
   // Load stocks from localStorage on mount
   useEffect(() => {
@@ -139,7 +168,95 @@ export default function Home() {
     if (savedChartType) {
       setChartType(savedChartType);
     }
+
+    // Load notification preferences from localStorage
+    const savedNotificationsEnabled = localStorage.getItem("notificationsEnabled");
+    if (savedNotificationsEnabled) {
+      setNotificationsEnabled(JSON.parse(savedNotificationsEnabled));
+    }
+
+    // Load notified articles from localStorage
+    const savedNotifiedArticles = localStorage.getItem("notifiedArticles");
+    if (savedNotifiedArticles) {
+      try {
+        setNotifiedArticles(new Set(JSON.parse(savedNotifiedArticles)));
+      } catch (e) {
+        console.error("Error loading notified articles:", e);
+      }
+    }
+
+    // Check notification permission
+    if ("Notification" in window) {
+      setNotificationPermission(Notification.permission);
+    }
   }, []);
+
+  // Request notification permission
+  const requestNotificationPermission = async () => {
+    if (!("Notification" in window)) {
+      alert("This browser does not support notifications");
+      return;
+    }
+
+    if (Notification.permission === "granted") {
+      setNotificationsEnabled(true);
+      localStorage.setItem("notificationsEnabled", JSON.stringify(true));
+      return;
+    }
+
+    if (Notification.permission !== "denied") {
+      try {
+        const permission = await Notification.requestPermission();
+        setNotificationPermission(permission);
+        if (permission === "granted") {
+          setNotificationsEnabled(true);
+          localStorage.setItem("notificationsEnabled", JSON.stringify(true));
+        }
+      } catch (e) {
+        console.error("Error requesting notification permission:", e);
+      }
+    }
+  };
+
+  // Send browser notification
+  const sendNotification = (title: string, options?: NotificationOptions) => {
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(title, {
+        icon: "/favicon.ico",
+        ...options,
+      });
+    }
+  };
+
+  // Check for major news and send notifications
+  const checkForMajorNews = (newsList: NewsArticle[]) => {
+    if (!notificationsEnabled || Notification.permission !== "granted") return;
+
+    newsList.forEach((article) => {
+      // Skip if already notified about this article
+      if (notifiedArticles.has(article.id)) return;
+
+      // Check if this is a major news article
+      const isMajorNews = article.isMajor || 
+        MAJOR_NEWS_KEYWORDS.some((keyword) =>
+          article.title.toLowerCase().includes(keyword)
+        );
+
+      if (isMajorNews) {
+        sendNotification(`📈 ${article.symbol} - Major News Alert`, {
+          body: article.title,
+          tag: article.symbol,
+          requireInteraction: false,
+        });
+
+        // Mark as notified
+        const updatedNotified = new Set(notifiedArticles);
+        updatedNotified.add(article.id);
+        setNotifiedArticles(updatedNotified);
+        localStorage.setItem("notifiedArticles", JSON.stringify(Array.from(updatedNotified)));
+      }
+    });
+  };
 
   // Function to refresh news
   const refreshNews = (stocksList: Stock[] = stocks) => {
@@ -151,6 +268,9 @@ export default function Home() {
         const mockNews = generateMockNews(symbols);
         setNews(mockNews);
         setLastRefreshTime(new Date());
+        
+        // Check for major news and send notifications
+        checkForMajorNews(mockNews);
       }
       setIsRefreshing(false);
     }, 300);
@@ -403,7 +523,16 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Theme Toggle Button */}
-      <div className="fixed top-4 right-4 z-10">
+      <div className="fixed top-4 right-4 z-10 flex gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={requestNotificationPermission}
+          className={`rounded-full w-10 h-10 ${notificationsEnabled ? "text-green-600 dark:text-green-400" : ""}`}
+          title={notificationsEnabled ? "Notifications enabled" : "Enable notifications"}
+        >
+          <Bell className="h-5 w-5" />
+        </Button>
         <Button
           variant="ghost"
           size="icon"
@@ -623,7 +752,9 @@ export default function Home() {
               {news.slice(0, 5).map((article) => (
                 <div
                   key={article.id}
-                  className="border-b border-border pb-4 last:border-b-0 last:pb-0 hover:bg-muted/50 p-3 rounded transition-colors"
+                  className={`border-b border-border pb-4 last:border-b-0 last:pb-0 hover:bg-muted/50 p-3 rounded transition-colors ${
+                    article.isMajor ? "border-l-4 border-l-orange-500" : ""
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1 min-w-0">
@@ -631,6 +762,11 @@ export default function Home() {
                         <span className="inline-block px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-100 text-xs font-semibold rounded">
                           {article.symbol}
                         </span>
+                        {article.isMajor && (
+                          <span className="inline-block px-2 py-1 bg-orange-100 dark:bg-orange-900 text-orange-800 dark:text-orange-100 text-xs font-semibold rounded">
+                            Major News
+                          </span>
+                        )}
                         <span className="text-xs text-muted-foreground">{formatDate(article.publishedAt)}</span>
                       </div>
                       <h3 className="font-semibold text-sm mb-1 line-clamp-2">{article.title}</h3>
