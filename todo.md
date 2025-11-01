@@ -1,0 +1,17 @@
+# SE100 Capstone - Financial Overview TODO
+
+- [x] Design and implement header with title and emoji decorations
+- [x] Add dark/light mode toggle button in top-right corner
+- [x] Create input form with three fields (Stock, Quantity, Bought At)
+- [x] Implement Add button functionality
+- [x] Create stock list display section
+- [x] Display stock information (Symbol, Quantity, Purchase Price, Current Price, Profit/Loss)
+- [x] Implement profit/loss calculation
+- [x] Color code profit (green) and loss (red)
+- [x] Integrate stock price API for real-time current prices
+- [x] Implement data persistence (localStorage)
+- [x] Style light mode theme (beige background, dark text)
+- [x] Style dark mode theme (dark gray background, light text)
+- [x] Ensure responsive layout
+- [x] Add form validation
+- [x] Test all functionality
