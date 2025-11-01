@@ -107,3 +107,14 @@
 - [x] Store watchlist in localStorage
 - [x] Display watchlist news feed
 - [x] Test watchlist functionality
+
+## Personal Notes Feature
+
+- [x] Add notes input field to each stock in portfolio
+- [x] Add notes input field to each stock in watchlist
+- [x] Display notes below stock information
+- [x] Allow editing notes
+- [x] Allow deleting notes
+- [x] Store notes in localStorage
+- [x] Support multi-line notes with text wrapping
+- [x] Test notes functionality

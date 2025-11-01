@@ -49,8 +49,11 @@ Click the "Set Alert" button below each stock to configure price targets. Enter 
 **Using Your Watchlist:**
 Click the "Watchlist" tab at the top to track stocks you are interested in but do not yet own. Enter a stock symbol in the "Stock Symbol" field and click "Add to Watchlist" to track it. Your watchlist displays each stock with its current price and shows the percentage change. Click the trash icon to remove a stock from your watchlist. You can set price alerts on watchlist stocks by clicking "Set Alert" and entering target prices. Your watchlist persists across browser sessions.
 
+**Adding Personal Notes:**
+Click the "Add Notes" button below any stock in your portfolio or watchlist to add personal annotations. Type your notes in the text area that appears (for example, investment thesis, entry/exit strategies, or company research notes). Click "Done" to save your notes. To edit existing notes, click "Edit Notes" and make your changes. Your notes persist across browser sessions and help you remember your investment reasoning.
+
 **Browser Notifications:**
-Click the bell icon in the top-right corner to enable browser notifications. Once enabled, you will receive notifications whenever major news events occur for stocks in your portfolio or watchlist, or when price alerts are triggered. Major news includes earnings announcements, analyst upgrades, partnerships, and other significant events. Your notification preference is saved automatically.
+Click the bell icon in the top-right corner to enable browser notifications. Once enabled, you will receive notifications whenever major news events occur for stocks in your portfolio or watchlist, when price alerts are triggered, or when you add notes to stocks. Major news includes earnings announcements, analyst upgrades, partnerships, and other significant events. Your notification preference is saved automatically.
 
 **Exporting Your Portfolio:**
 Click the "Export CSV" button next to the sort buttons to download your entire portfolio as a CSV file. The file includes all stock data with columns for symbol, quantity, purchase price, current price, and profit/loss. The file is automatically named with today's date and can be opened in Excel or any spreadsheet application.

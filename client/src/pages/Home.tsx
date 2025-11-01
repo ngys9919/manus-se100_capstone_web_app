@@ -1,7 +1,7 @@
-import { Button } from "@/components/ui/button";
+'use client';
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2, Star, TrendingUp, TrendingDown } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2, Star, TrendingUp, TrendingDown, MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 
@@ -10,6 +10,7 @@ interface Stock {
   quantity: number;
   purchasePrice: number;
   currentPrice: number;
+  notes?: string;
 }
 
 interface WatchlistItem {
@@ -17,6 +18,7 @@ interface WatchlistItem {
   currentPrice: number;
   previousPrice: number;
   addedDate: string;
+  notes?: string;
 }
 
 interface PriceAlert {
@@ -119,809 +121,458 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
     },
   ];
 
-  const news: NewsArticle[] = [];
-  let id = 0;
+  const articles: NewsArticle[] = [];
+  const now = new Date();
 
   symbols.forEach((symbol) => {
-    // Generate 2-3 news items per symbol
-    const newsCount = Math.floor(Math.random() * 2) + 2;
-    for (let i = 0; i < newsCount; i++) {
+    for (let i = 0; i < 2; i++) {
       const template = newsTemplates[Math.floor(Math.random() * newsTemplates.length)];
-      const daysAgo = Math.floor(Math.random() * 7) + 1;
-      const date = new Date();
-      date.setDate(date.getDate() - daysAgo);
+      const daysAgo = Math.floor(Math.random() * 7);
+      const publishedDate = new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000);
 
-      news.push({
-        id: `${symbol}-${id}`,
+      articles.push({
+        id: `${symbol}-${i}-${Math.random()}`,
         title: template.title.replace("{symbol}", symbol),
         description: template.description,
-        url: `https://example.com/news/${symbol}-${id}`,
+        url: `https://example.com/news/${symbol}/${i}`,
         source: template.source,
-        publishedAt: date.toISOString(),
-        symbol: symbol,
+        publishedAt: publishedDate.toISOString(),
+        symbol,
         isMajor: template.isMajor,
       });
-      id++;
     }
   });
 
-  // Sort by date descending
-  return news.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+  return articles.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+};
+
+// Mock stock price generator
+const generateMockPrice = (symbol: string): number => {
+  const basePrices: Record<string, number> = {
+    AAPL: 145.02,
+    GOOGL: 1044.80,
+    MSFT: 420.50,
+    TSLA: 86.53,
+    AMZN: 195.75,
+    META: 520.30,
+    NVDA: 875.20,
+    NFLX: 285.40,
+  };
+
+  return basePrices[symbol] || Math.random() * 500 + 50;
 };
 
 export default function Home() {
   const { theme, toggleTheme } = useTheme();
   const [stocks, setStocks] = useState<Stock[]>([]);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
-  const [symbol, setSymbol] = useState("");
-  const [quantity, setQuantity] = useState("");
-  const [boughtAt, setBoughtAt] = useState("");
-  const [watchlistSymbol, setWatchlistSymbol] = useState("");
+  const [priceAlerts, setPriceAlerts] = useState<PriceAlert[]>([]);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [sortField, setSortField] = useState<SortField>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
   const [searchQuery, setSearchQuery] = useState("");
   const [chartType, setChartType] = useState<ChartType>("pie");
-  const [news, setNews] = useState<NewsArticle[]>([]);
-  const [lastRefreshTime, setLastRefreshTime] = useState<Date | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
-  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
-  const [notifiedArticles, setNotifiedArticles] = useState<Set<string>>(new Set());
-  const [priceAlerts, setPriceAlerts] = useState<PriceAlert[]>([]);
-  const [expandedAlerts, setExpandedAlerts] = useState<Set<string>>(new Set());
-  const [alertUpperTarget, setAlertUpperTarget] = useState<{ [key: string]: string }>({});
-  const [alertLowerTarget, setAlertLowerTarget] = useState<{ [key: string]: string }>({});
-  const [triggeredAlerts, setTriggeredAlerts] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<TabType>("portfolio");
+  const [newsArticles, setNewsArticles] = useState<NewsArticle[]>([]);
+  const [lastRefreshTime, setLastRefreshTime] = useState<Date>(new Date());
+  const [expandedNotes, setExpandedNotes] = useState<string | null>(null);
+  const [expandedWatchlistNotes, setExpandedWatchlistNotes] = useState<string | null>(null);
 
   // Load data from localStorage on mount
   useEffect(() => {
     const savedStocks = localStorage.getItem("stocks");
-    if (savedStocks) {
-      try {
-        setStocks(JSON.parse(savedStocks));
-      } catch (e) {
-        console.error("Error loading stocks:", e);
-      }
-    }
-
     const savedWatchlist = localStorage.getItem("watchlist");
-    if (savedWatchlist) {
-      try {
-        setWatchlist(JSON.parse(savedWatchlist));
-      } catch (e) {
-        console.error("Error loading watchlist:", e);
-      }
-    }
+    const savedAlerts = localStorage.getItem("priceAlerts");
+    const savedNotifications = localStorage.getItem("notificationsEnabled");
+    const savedChartType = localStorage.getItem("chartType");
 
-    // Load chart preference from localStorage
-    const savedChartType = localStorage.getItem("chartType") as ChartType | null;
-    if (savedChartType) {
-      setChartType(savedChartType);
-    }
+    if (savedStocks) setStocks(JSON.parse(savedStocks));
+    if (savedWatchlist) setWatchlist(JSON.parse(savedWatchlist));
+    if (savedAlerts) setPriceAlerts(JSON.parse(savedAlerts));
+    if (savedNotifications) setNotificationsEnabled(JSON.parse(savedNotifications));
+    if (savedChartType) setChartType(JSON.parse(savedChartType));
 
-    // Load notification preferences from localStorage
-    const savedNotificationsEnabled = localStorage.getItem("notificationsEnabled");
-    if (savedNotificationsEnabled) {
-      setNotificationsEnabled(JSON.parse(savedNotificationsEnabled));
-    }
-
-    // Load notified articles from localStorage
-    const savedNotifiedArticles = localStorage.getItem("notifiedArticles");
-    if (savedNotifiedArticles) {
-      try {
-        setNotifiedArticles(new Set(JSON.parse(savedNotifiedArticles)));
-      } catch (e) {
-        console.error("Error loading notified articles:", e);
-      }
-    }
-
-    // Load price alerts from localStorage
-    const savedPriceAlerts = localStorage.getItem("priceAlerts");
-    if (savedPriceAlerts) {
-      try {
-        setPriceAlerts(JSON.parse(savedPriceAlerts));
-      } catch (e) {
-        console.error("Error loading price alerts:", e);
-      }
-    }
-
-    // Check notification permission
-    if ("Notification" in window) {
-      setNotificationPermission(Notification.permission);
+    // Request notification permission
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission();
     }
   }, []);
 
-  // Check price alerts when stocks update
+  // Save stocks to localStorage
   useEffect(() => {
-    checkPriceAlerts();
-  }, [stocks, watchlist]);
+    localStorage.setItem("stocks", JSON.stringify(stocks));
+  }, [stocks]);
 
-  // Request notification permission
-  const requestNotificationPermission = async () => {
-    if (!("Notification" in window)) {
-      alert("This browser does not support notifications");
-      return;
+  // Save watchlist to localStorage
+  useEffect(() => {
+    localStorage.setItem("watchlist", JSON.stringify(watchlist));
+  }, [watchlist]);
+
+  // Save alerts to localStorage
+  useEffect(() => {
+    localStorage.setItem("priceAlerts", JSON.stringify(priceAlerts));
+  }, [priceAlerts]);
+
+  // Save notifications preference
+  useEffect(() => {
+    localStorage.setItem("notificationsEnabled", JSON.stringify(notificationsEnabled));
+  }, [notificationsEnabled]);
+
+  // Save chart type preference
+  useEffect(() => {
+    localStorage.setItem("chartType", JSON.stringify(chartType));
+  }, [chartType]);
+
+  // Generate news and check alerts
+  useEffect(() => {
+    const allSymbols = [...stocks.map((s) => s.symbol), ...watchlist.map((w) => w.symbol)];
+    if (allSymbols.length > 0) {
+      setNewsArticles(generateMockNews(allSymbols));
     }
 
-    if (Notification.permission === "granted") {
-      setNotificationsEnabled(true);
-      localStorage.setItem("notificationsEnabled", JSON.stringify(true));
-      return;
-    }
+    // Check price alerts
+    const allItems = [
+      ...stocks.map((s) => ({ symbol: s.symbol, currentPrice: s.currentPrice })),
+      ...watchlist.map((w) => ({ symbol: w.symbol, currentPrice: w.currentPrice })),
+    ];
 
-    if (Notification.permission !== "denied") {
-      try {
-        const permission = await Notification.requestPermission();
-        setNotificationPermission(permission);
-        if (permission === "granted") {
-          setNotificationsEnabled(true);
-          localStorage.setItem("notificationsEnabled", JSON.stringify(true));
+    priceAlerts.forEach((alert) => {
+      const item = allItems.find((i) => i.symbol === alert.symbol);
+      if (item) {
+        if (alert.upperTarget && item.currentPrice >= alert.upperTarget && notificationsEnabled) {
+          sendNotification(`${alert.symbol} reached $${alert.upperTarget}`, `Current price: $${item.currentPrice.toFixed(2)}`);
         }
-      } catch (e) {
-        console.error("Error requesting notification permission:", e);
+        if (alert.lowerTarget && item.currentPrice <= alert.lowerTarget && notificationsEnabled) {
+          sendNotification(`${alert.symbol} dropped to $${alert.lowerTarget}`, `Current price: $${item.currentPrice.toFixed(2)}`);
+        }
       }
-    }
-  };
+    });
 
-  // Send browser notification
-  const sendNotification = (title: string, options?: NotificationOptions) => {
+    // Check for major news notifications
+    newsArticles.forEach((article) => {
+      if (article.isMajor && notificationsEnabled) {
+        const alertKey = `notified-${article.id}`;
+        if (!localStorage.getItem(alertKey)) {
+          sendNotification(`Major News: ${article.symbol}`, article.title);
+          localStorage.setItem(alertKey, "true");
+        }
+      }
+    });
+  }, [stocks, watchlist, priceAlerts, notificationsEnabled, newsArticles]);
+
+  const sendNotification = (title: string, body: string) => {
     if ("Notification" in window && Notification.permission === "granted") {
       new Notification(title, {
-        icon: "/favicon.ico",
-        ...options,
+        body,
+        icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='75' font-size='75'>📈</text></svg>",
       });
     }
   };
 
-  // Check price alerts
-  const checkPriceAlerts = () => {
-    if (!notificationsEnabled || Notification.permission !== "granted") return;
+  const handleAddStock = () => {
+    const symbolInput = (document.querySelector('input[placeholder="e.g., AAPL, GOOGL"]') as HTMLInputElement)?.value || "";
+    const quantityInput = (document.querySelector('input[placeholder="e.g., 10"]') as HTMLInputElement)?.value || "";
+    const priceInput = (document.querySelector('input[placeholder="e.g., 150.00"]') as HTMLInputElement)?.value || "";
 
-    priceAlerts.forEach((alert) => {
-      // Check portfolio stocks
-      const stock = stocks.find((s) => s.symbol === alert.symbol);
-      const watchItem = watchlist.find((w) => w.symbol === alert.symbol);
-      const currentPrice = stock?.currentPrice || watchItem?.currentPrice;
-
-      if (!currentPrice) return;
-
-      const alertId = `${alert.symbol}-${alert.upperTarget}-${alert.lowerTarget}`;
-
-      // Skip if already triggered
-      if (triggeredAlerts.has(alertId)) return;
-
-      let triggered = false;
-      let message = "";
-
-      if (alert.upperTarget && currentPrice >= alert.upperTarget) {
-        triggered = true;
-        message = `reached $${alert.upperTarget}`;
-      } else if (alert.lowerTarget && currentPrice <= alert.lowerTarget) {
-        triggered = true;
-        message = `dropped to $${alert.lowerTarget}`;
-      }
-
-      if (triggered) {
-        sendNotification(`🚨 ${alert.symbol} Price Alert`, {
-          body: `${alert.symbol} ${message}. Current price: $${currentPrice.toFixed(2)}`,
-          tag: alert.symbol,
-          requireInteraction: true,
-        });
-
-        // Mark as triggered
-        const updatedTriggered = new Set(triggeredAlerts);
-        updatedTriggered.add(alertId);
-        setTriggeredAlerts(updatedTriggered);
-      }
-    });
-  };
-
-  // Check for major news and send notifications
-  const checkForMajorNews = (newsList: NewsArticle[]) => {
-    if (!notificationsEnabled || Notification.permission !== "granted") return;
-
-    newsList.forEach((article) => {
-      // Skip if already notified about this article
-      if (notifiedArticles.has(article.id)) return;
-
-      // Check if this is a major news article
-      const isMajorNews = article.isMajor || 
-        MAJOR_NEWS_KEYWORDS.some((keyword) =>
-          article.title.toLowerCase().includes(keyword)
-        );
-
-      if (isMajorNews) {
-        sendNotification(`📈 ${article.symbol} - Major News Alert`, {
-          body: article.title,
-          tag: article.symbol,
-          requireInteraction: false,
-        });
-
-        // Mark as notified
-        const updatedNotified = new Set(notifiedArticles);
-        updatedNotified.add(article.id);
-        setNotifiedArticles(updatedNotified);
-        localStorage.setItem("notifiedArticles", JSON.stringify(Array.from(updatedNotified)));
-      }
-    });
-  };
-
-  // Function to refresh news
-  const refreshNews = (stocksList: Stock[] = stocks, watchlistItems: WatchlistItem[] = watchlist) => {
-    setIsRefreshing(true);
-    // Simulate network delay
-    setTimeout(() => {
-      const allSymbols = [
-        ...stocksList.map((s) => s.symbol),
-        ...watchlistItems.map((w) => w.symbol),
-      ];
-      const uniqueSymbols = Array.from(new Set(allSymbols));
-      
-      if (uniqueSymbols.length > 0) {
-        const mockNews = generateMockNews(uniqueSymbols);
-        setNews(mockNews);
-        setLastRefreshTime(new Date());
-        
-        // Check for major news and send notifications
-        checkForMajorNews(mockNews);
-      }
-      setIsRefreshing(false);
-    }, 300);
-  };
-
-  // Fetch news when stocks or watchlist change
-  useEffect(() => {
-    if (stocks.length > 0 || watchlist.length > 0) {
-      refreshNews(stocks, watchlist);
-    } else {
-      setNews([]);
-      setLastRefreshTime(null);
-    }
-  }, [stocks, watchlist]);
-
-  // Auto-refresh news every 15 minutes
-  useEffect(() => {
-    if (stocks.length === 0 && watchlist.length === 0) return;
-
-    // Refresh immediately on mount
-    refreshNews();
-
-    // Set up interval for auto-refresh every 15 minutes (900000 ms)
-    const refreshInterval = setInterval(() => {
-      refreshNews();
-    }, 900000); // 15 minutes
-
-    // Cleanup interval on unmount
-    return () => clearInterval(refreshInterval);
-  }, [stocks.length, watchlist.length]);
-
-  // Fetch current price for a stock symbol (simulated for demo)
-  const fetchCurrentPrice = async (stockSymbol: string, purchasePrice?: number): Promise<number> => {
-    // For demo purposes, generate a random price variation
-    // In production, this would call a real stock API
-    const basePrice = purchasePrice || 100;
-    const variation = 0.8 + Math.random() * 0.4; // Random between 0.8 and 1.2
-    return basePrice * variation;
-  };
-
-  const handleAddStock = async () => {
-    const trimmedSymbol = symbol.trim().toUpperCase();
-    const parsedQuantity = parseFloat(quantity);
-    const parsedBoughtAt = parseFloat(boughtAt);
-
-    if (!trimmedSymbol || isNaN(parsedQuantity) || isNaN(parsedBoughtAt)) {
+    if (!symbolInput || !quantityInput || !priceInput) {
+      alert("Please fill in all fields");
       return;
     }
-
-    const currentPrice = await fetchCurrentPrice(trimmedSymbol, parsedBoughtAt);
 
     const newStock: Stock = {
-      symbol: trimmedSymbol,
-      quantity: parsedQuantity,
-      purchasePrice: parsedBoughtAt,
-      currentPrice: currentPrice,
+      symbol: symbolInput.toUpperCase(),
+      quantity: parseInt(quantityInput),
+      purchasePrice: parseFloat(priceInput),
+      currentPrice: generateMockPrice(symbolInput.toUpperCase()),
     };
 
-    const updatedStocks = [...stocks, newStock];
-    setStocks(updatedStocks);
-    localStorage.setItem("stocks", JSON.stringify(updatedStocks));
-    
-    // Clear form
-    setSymbol("");
-    setQuantity("");
-    setBoughtAt("");
+    setStocks([...stocks, newStock]);
+
+    // Clear inputs
+    (document.querySelector('input[placeholder="e.g., AAPL, GOOGL"]') as HTMLInputElement).value = "";
+    (document.querySelector('input[placeholder="e.g., 10"]') as HTMLInputElement).value = "";
+    (document.querySelector('input[placeholder="e.g., 150.00"]') as HTMLInputElement).value = "";
   };
 
-  const handleAddToWatchlist = async () => {
-    const trimmedSymbol = watchlistSymbol.trim().toUpperCase();
+  const handleAddToWatchlist = () => {
+    const symbolInput = (document.querySelector('input[placeholder="e.g., TSLA, MSFT"]') as HTMLInputElement)?.value || "";
 
-    if (!trimmedSymbol) {
+    if (!symbolInput) {
+      alert("Please enter a stock symbol");
       return;
     }
 
-    // Check if already in watchlist
-    if (watchlist.some((w) => w.symbol === trimmedSymbol)) {
+    const symbol = symbolInput.toUpperCase();
+    if (watchlist.some((w) => w.symbol === symbol)) {
+      alert("Stock already in watchlist");
       return;
     }
 
-    // Check if already in portfolio
-    if (stocks.some((s) => s.symbol === trimmedSymbol)) {
-      return;
-    }
-
-    const currentPrice = await fetchCurrentPrice(trimmedSymbol, 100);
-
-    const newWatchlistItem: WatchlistItem = {
-      symbol: trimmedSymbol,
-      currentPrice: currentPrice,
+    const currentPrice = generateMockPrice(symbol);
+    const newItem: WatchlistItem = {
+      symbol,
+      currentPrice,
       previousPrice: currentPrice,
-      addedDate: new Date().toISOString(),
+      addedDate: new Date().toISOString().split("T")[0],
     };
 
-    const updatedWatchlist = [...watchlist, newWatchlistItem];
-    setWatchlist(updatedWatchlist);
-    localStorage.setItem("watchlist", JSON.stringify(updatedWatchlist));
-    
-    // Clear form
-    setWatchlistSymbol("");
+    setWatchlist([...watchlist, newItem]);
+    (document.querySelector('input[placeholder="e.g., TSLA, MSFT"]') as HTMLInputElement).value = "";
   };
 
-  const handleRemoveFromWatchlist = (symbolToRemove: string) => {
-    const updatedWatchlist = watchlist.filter((w) => w.symbol !== symbolToRemove);
-    setWatchlist(updatedWatchlist);
-    localStorage.setItem("watchlist", JSON.stringify(updatedWatchlist));
+  const handleRemoveStock = (symbol: string) => {
+    setStocks(stocks.filter((s) => s.symbol !== symbol));
+    setPriceAlerts(priceAlerts.filter((a) => a.symbol !== symbol));
   };
 
-  const calculateProfitLoss = (stock: Stock) => {
-    return (stock.currentPrice - stock.purchasePrice) * stock.quantity;
+  const handleRemoveWatchlistItem = (symbol: string) => {
+    setWatchlist(watchlist.filter((w) => w.symbol !== symbol));
+    setPriceAlerts(priceAlerts.filter((a) => a.symbol !== symbol));
   };
 
-  const calculatePortfolioValue = (stock: Stock) => {
-    return stock.currentPrice * stock.quantity;
-  };
-
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      // Toggle sort order if clicking the same field
-      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+  const handleSetPriceAlert = (symbol: string, upper?: number, lower?: number) => {
+    const existingAlert = priceAlerts.find((a) => a.symbol === symbol);
+    if (existingAlert) {
+      setPriceAlerts(priceAlerts.map((a) => (a.symbol === symbol ? { symbol, upperTarget: upper, lowerTarget: lower } : a)));
     } else {
-      // Set new sort field and reset to ascending
-      setSortField(field);
-      setSortOrder("asc");
+      setPriceAlerts([...priceAlerts, { symbol, upperTarget: upper, lowerTarget: lower }]);
     }
   };
 
-  const handleChartTypeChange = (type: ChartType) => {
-    setChartType(type);
-    localStorage.setItem("chartType", type);
+  const handleRemovePriceAlert = (symbol: string) => {
+    setPriceAlerts(priceAlerts.filter((a) => a.symbol !== symbol));
   };
 
-  const handleSetPriceAlert = (stockSymbol: string) => {
-    const upperValue = alertUpperTarget[stockSymbol];
-    const lowerValue = alertLowerTarget[stockSymbol];
-
-    if (!upperValue && !lowerValue) {
-      return;
-    }
-
-    const upperNum = upperValue ? parseFloat(upperValue) : undefined;
-    const lowerNum = lowerValue ? parseFloat(lowerValue) : undefined;
-
-    if ((upperNum && isNaN(upperNum)) || (lowerNum && isNaN(lowerNum))) {
-      return;
-    }
-
-    // Remove existing alert for this symbol
-    const updatedAlerts = priceAlerts.filter((a) => a.symbol !== stockSymbol);
-
-    // Add new alert
-    updatedAlerts.push({
-      symbol: stockSymbol,
-      upperTarget: upperNum,
-      lowerTarget: lowerNum,
-    });
-
-    setPriceAlerts(updatedAlerts);
-    localStorage.setItem("priceAlerts", JSON.stringify(updatedAlerts));
-
-    // Clear input fields
-    setAlertUpperTarget({ ...alertUpperTarget, [stockSymbol]: "" });
-    setAlertLowerTarget({ ...alertLowerTarget, [stockSymbol]: "" });
-
-    // Collapse the alert form
-    const updated = new Set(expandedAlerts);
-    updated.delete(stockSymbol);
-    setExpandedAlerts(updated);
+  const handleUpdateNotes = (symbol: string, notes: string) => {
+    setStocks(stocks.map((s) => (s.symbol === symbol ? { ...s, notes } : s)));
   };
 
-  const handleRemovePriceAlert = (stockSymbol: string) => {
-    const updatedAlerts = priceAlerts.filter((a) => a.symbol !== stockSymbol);
-    setPriceAlerts(updatedAlerts);
-    localStorage.setItem("priceAlerts", JSON.stringify(updatedAlerts));
+  const handleUpdateWatchlistNotes = (symbol: string, notes: string) => {
+    setWatchlist(watchlist.map((w) => (w.symbol === symbol ? { ...w, notes } : w)));
+  };
+
+  const handleRefreshNews = () => {
+    const allSymbols = [...stocks.map((s) => s.symbol), ...watchlist.map((w) => w.symbol)];
+    if (allSymbols.length > 0) {
+      setNewsArticles(generateMockNews(allSymbols));
+      setLastRefreshTime(new Date());
+    }
+  };
+
+  const handleExportCSV = () => {
+    const headers = ["Symbol", "Quantity", "Purchase Price", "Current Price", "Profit/Loss", "Notes"];
+    const rows = stocks.map((s) => [
+      s.symbol,
+      s.quantity,
+      s.purchasePrice.toFixed(2),
+      s.currentPrice.toFixed(2),
+      ((s.currentPrice - s.purchasePrice) * s.quantity).toFixed(2),
+      s.notes || "",
+    ]);
+
+    const csvContent = [headers, ...rows].map((row) => row.map((cell) => `"${cell}"`).join(",")).join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `portfolio_${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
   };
 
   const getSortedStocks = () => {
-    if (!sortField) return stocks;
+    let sorted = [...stocks];
 
-    const sorted = [...stocks].sort((a, b) => {
-      let aValue: string | number;
-      let bValue: string | number;
+    if (searchQuery) {
+      sorted = sorted.filter((s) => s.symbol.includes(searchQuery.toUpperCase()));
+    }
 
-      switch (sortField) {
-        case "symbol":
-          aValue = a.symbol;
-          bValue = b.symbol;
-          break;
-        case "quantity":
-          aValue = a.quantity;
-          bValue = b.quantity;
-          break;
-        case "profitLoss":
-          aValue = calculateProfitLoss(a);
-          bValue = calculateProfitLoss(b);
-          break;
-        default:
-          return 0;
-      }
+    if (sortField) {
+      sorted.sort((a, b) => {
+        let aVal: any = a[sortField as keyof Stock];
+        let bVal: any = b[sortField as keyof Stock];
 
-      if (typeof aValue === "string" && typeof bValue === "string") {
-        return sortOrder === "asc"
-          ? aValue.localeCompare(bValue)
-          : bValue.localeCompare(aValue);
-      }
+        if (sortField === "profitLoss") {
+          aVal = (a.currentPrice - a.purchasePrice) * a.quantity;
+          bVal = (b.currentPrice - b.purchasePrice) * b.quantity;
+        }
 
-      if (typeof aValue === "number" && typeof bValue === "number") {
-        return sortOrder === "asc" ? aValue - bValue : bValue - aValue;
-      }
+        if (typeof aVal === "string") {
+          return sortOrder === "asc" ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+        }
 
-      return 0;
-    });
+        return sortOrder === "asc" ? aVal - bVal : bVal - aVal;
+      });
+    }
 
     return sorted;
   };
 
-  const getFilteredAndSortedStocks = () => {
-    let filtered = getSortedStocks();
-    
-    if (searchQuery.trim()) {
-      const query = searchQuery.trim().toUpperCase();
-      filtered = filtered.filter((stock) =>
-        stock.symbol.includes(query)
-      );
-    }
-    
-    return filtered;
-  };
-
   const getChartData = (): ChartData[] => {
-    return stocks.map((stock) => ({
-      name: stock.symbol,
-      value: calculatePortfolioValue(stock),
+    return stocks.map((s) => ({
+      name: s.symbol,
+      value: s.currentPrice * s.quantity,
     }));
   };
 
-  const getTotalPortfolioValue = () => {
-    return stocks.reduce((sum, stock) => sum + calculatePortfolioValue(stock), 0);
+  const getTotalPortfolioValue = (): number => {
+    return stocks.reduce((sum, s) => sum + s.currentPrice * s.quantity, 0);
   };
 
-  const exportToCSV = () => {
-    if (stocks.length === 0) {
-      return;
-    }
-
-    // Create CSV header
-    const headers = ["Symbol", "Quantity", "Purchase Price", "Current Price", "Profit/Loss"];
-    
-    // Create CSV rows
-    const rows = stocks.map((stock) => {
-      const profitLoss = calculateProfitLoss(stock);
-      return [
-        stock.symbol,
-        stock.quantity.toString(),
-        stock.purchasePrice.toFixed(2),
-        stock.currentPrice.toFixed(2),
-        profitLoss.toFixed(2),
-      ];
-    });
-
-    // Combine headers and rows
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((row) => row.join(",")),
-    ].join("\n");
-
-    // Create blob and download
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-    
-    // Generate filename with timestamp
-    const timestamp = new Date().toISOString().split("T")[0];
-    link.setAttribute("href", url);
-    link.setAttribute("download", `portfolio_${timestamp}.csv`);
-    link.style.visibility = "hidden";
-    
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const SortButton = ({ field, label }: { field: SortField; label: string }) => {
-    const isActive = sortField === field;
-    return (
-      <Button
-        variant={isActive ? "default" : "outline"}
-        size="sm"
-        onClick={() => handleSort(field)}
-        className="flex items-center gap-2"
-      >
-        {label}
-        {isActive && (
-          <ArrowUpDown className={`h-4 w-4 ${sortOrder === "desc" ? "rotate-180" : ""}`} />
-        )}
-      </Button>
-    );
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const today = new Date();
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    if (date.toDateString() === today.toDateString()) {
-      return "Today";
-    } else if (date.toDateString() === yesterday.toDateString()) {
-      return "Yesterday";
-    } else {
-      return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-    }
-  };
-
-  const formatRefreshTime = (date: Date | null) => {
-    if (!date) return "Never";
+  const getTimeAgo = (date: Date): string => {
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffMins = Math.floor(diffMs / 60000);
-    
-    if (diffMins < 1) return "Just now";
-    if (diffMins === 1) return "1 minute ago";
-    if (diffMins < 60) return `${diffMins} minutes ago`;
-    
     const diffHours = Math.floor(diffMins / 60);
-    if (diffHours === 1) return "1 hour ago";
-    if (diffHours < 24) return `${diffHours} hours ago`;
-    
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? "s" : ""} ago`;
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
+    return `${diffDays} day${diffDays > 1 ? "s" : ""} ago`;
   };
 
-  const getPriceChange = (watchItem: WatchlistItem) => {
-    const change = watchItem.currentPrice - watchItem.previousPrice;
-    const changePercent = (change / watchItem.previousPrice) * 100;
-    return { change, changePercent };
-  };
-
+  const sortedStocks = getSortedStocks();
   const chartData = getChartData();
-  const isDarkTheme = theme === "dark";
+  const totalValue = getTotalPortfolioValue();
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      {/* Theme Toggle Button */}
-      <div className="fixed top-4 right-4 z-10 flex gap-2">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={requestNotificationPermission}
-          className={`rounded-full w-10 h-10 ${notificationsEnabled ? "text-green-600 dark:text-green-400" : ""}`}
-          title={notificationsEnabled ? "Notifications enabled" : "Enable notifications"}
-        >
-          <Bell className="h-5 w-5" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleTheme}
-          className="rounded-full w-10 h-10"
-        >
-          {theme === "light" ? (
-            <Moon className="h-5 w-5" />
-          ) : (
-            <Sun className="h-5 w-5" />
-          )}
-        </Button>
-      </div>
-
-      <div className="container max-w-6xl py-12 px-4">
-        {/* Header */}
-        <div className="flex items-center justify-center gap-3 mb-12">
-          <span className="text-4xl">😎</span>
-          <h1 className="text-3xl font-bold">Your Financial Overview</h1>
-          <span className="text-4xl">😎</span>
+    <div className={`min-h-screen transition-colors duration-200 ${theme === "dark" ? "bg-gray-900 text-gray-100" : "bg-amber-50 text-gray-900"}`}>
+      {/* Header */}
+      <header className={`border-b ${theme === "dark" ? "border-gray-700 bg-gray-800" : "border-amber-200 bg-white"}`}>
+        <div className="max-w-7xl mx-auto px-4 py-6 flex justify-between items-center">
+          <h1 className="text-3xl font-bold">
+            😎 Your Financial Overview 😎
+          </h1>
+          <div className="flex gap-4">
+            <button
+              onClick={() => setNotificationsEnabled(!notificationsEnabled)}
+              title={notificationsEnabled ? "Disable notifications" : "Enable notifications"}
+              className={`p-2 rounded-lg transition-colors ${notificationsEnabled ? (theme === "dark" ? "bg-blue-600 text-white" : "bg-blue-500 text-white") : theme === "dark" ? "bg-gray-700 text-gray-300" : "bg-gray-200 text-gray-600"}`}
+            >
+              <Bell size={20} />
+            </button>
+            <button
+              onClick={toggleTheme}
+              className={`p-2 rounded-lg transition-colors ${theme === "dark" ? "bg-gray-700 text-yellow-400" : "bg-gray-200 text-gray-700"}`}
+            >
+              {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
+            </button>
+          </div>
         </div>
+      </header>
 
-        {/* Tab Navigation */}
-        <div className="flex gap-4 mb-8 border-b border-border">
-          <Button
-            variant={activeTab === "portfolio" ? "default" : "ghost"}
+      {/* Tab Navigation */}
+      <div className={`border-b ${theme === "dark" ? "border-gray-700 bg-gray-800" : "border-amber-200 bg-white"}`}>
+        <div className="max-w-7xl mx-auto px-4 flex gap-4">
+          <button
             onClick={() => setActiveTab("portfolio")}
-            className="rounded-b-none"
+            className={`px-4 py-3 font-semibold transition-colors ${activeTab === "portfolio" ? (theme === "dark" ? "text-blue-400 border-b-2 border-blue-400" : "text-blue-600 border-b-2 border-blue-600") : theme === "dark" ? "text-gray-400 hover:text-gray-200" : "text-gray-600 hover:text-gray-900"}`}
           >
             Portfolio
-          </Button>
-          <Button
-            variant={activeTab === "watchlist" ? "default" : "ghost"}
+          </button>
+          <button
             onClick={() => setActiveTab("watchlist")}
-            className="rounded-b-none"
+            className={`px-4 py-3 font-semibold transition-colors ${activeTab === "watchlist" ? (theme === "dark" ? "text-blue-400 border-b-2 border-blue-400" : "text-blue-600 border-b-2 border-blue-600") : theme === "dark" ? "text-gray-400 hover:text-gray-200" : "text-gray-600 hover:text-gray-900"}`}
           >
             Watchlist
-          </Button>
+          </button>
         </div>
+      </div>
 
+      <main className="max-w-7xl mx-auto px-4 py-8">
         {/* Portfolio Tab */}
         {activeTab === "portfolio" && (
           <>
             {/* Input Form */}
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-8 items-end">
-              <div className="flex-1">
-                <label className="block text-sm mb-2 text-muted-foreground">
-                  Stock
-                </label>
-                <Input
-                  type="text"
-                  placeholder=""
-                  value={symbol}
-                  onChange={(e) => setSymbol(e.target.value)}
-                  className="w-full"
-                />
+            <div className={`rounded-lg p-6 mb-8 ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div>
+                  <label className="block text-sm font-medium mb-2">Stock</label>
+                  <Input placeholder="e.g., AAPL, GOOGL" className={theme === "dark" ? "bg-gray-700 border-gray-600 text-white" : ""} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-2">Quantity</label>
+                  <Input type="number" placeholder="e.g., 10" className={theme === "dark" ? "bg-gray-700 border-gray-600 text-white" : ""} />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-2">Bought At</label>
+                  <Input type="number" placeholder="e.g., 150.00" className={theme === "dark" ? "bg-gray-700 border-gray-600 text-white" : ""} />
+                </div>
               </div>
-              <div className="flex-1">
-                <label className="block text-sm mb-2 text-muted-foreground">
-                  Quantity
-                </label>
-                <Input
-                  type="number"
-                  placeholder=""
-                  value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  className="w-full"
-                />
-              </div>
-              <div className="flex-1">
-                <label className="block text-sm mb-2 text-muted-foreground">
-                  Bought At
-                </label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  placeholder=""
-                  value={boughtAt}
-                  onChange={(e) => setBoughtAt(e.target.value)}
-                  className="w-full"
-                />
-              </div>
-              <Button onClick={handleAddStock} className="w-full sm:w-auto px-8">
+              <button onClick={handleAddStock} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition-colors">
                 Add
-              </Button>
+              </button>
             </div>
 
-            {/* Pie/Bar Chart Section */}
+            {/* Asset Allocation Section */}
             {stocks.length > 0 && (
-              <div className="mb-12 p-6 border border-border rounded-lg bg-card">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-xl font-semibold">Asset Allocation</h2>
+              <div className={`rounded-lg p-6 mb-8 ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}>
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-2xl font-bold">Asset Allocation</h2>
                   <div className="flex gap-2">
-                    <Button
-                      variant={chartType === "pie" ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => handleChartTypeChange("pie")}
-                      className="flex items-center gap-2"
+                    <button
+                      onClick={() => setChartType("pie")}
+                      className={`px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2 ${chartType === "pie" ? (theme === "dark" ? "bg-blue-600 text-white" : "bg-blue-500 text-white") : theme === "dark" ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-200 text-gray-700 hover:bg-gray-300"}`}
                     >
-                      <PieChartIcon className="h-4 w-4" />
+                      <PieChartIcon size={18} />
                       Pie Chart
-                    </Button>
-                    <Button
-                      variant={chartType === "bar" ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => handleChartTypeChange("bar")}
-                      className="flex items-center gap-2"
+                    </button>
+                    <button
+                      onClick={() => setChartType("bar")}
+                      className={`px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2 ${chartType === "bar" ? (theme === "dark" ? "bg-blue-600 text-white" : "bg-blue-500 text-white") : theme === "dark" ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-200 text-gray-700 hover:bg-gray-300"}`}
                     >
-                      <BarChart3 className="h-4 w-4" />
+                      <BarChart3 size={18} />
                       Bar Chart
-                    </Button>
+                    </button>
                   </div>
                 </div>
 
-                <div className="flex flex-col lg:flex-row items-center justify-center gap-8">
-                  <div className="w-full lg:w-1/2">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                  <div className="lg:col-span-2">
                     {chartType === "pie" ? (
                       <ResponsiveContainer width="100%" height={300}>
                         <PieChart>
-                          <Pie
-                            data={chartData}
-                            cx="50%"
-                            cy="50%"
-                            labelLine={false}
-                            label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                            outerRadius={100}
-                            fill="#8884d8"
-                            dataKey="value"
-                          >
+                          <Pie data={chartData} cx="50%" cy="50%" labelLine={false} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} outerRadius={100} fill="#8884d8" dataKey="value">
                             {chartData.map((entry, index) => (
                               <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                             ))}
                           </Pie>
-                          <Tooltip
-                            formatter={(value) => `$${(value as number).toFixed(2)}`}
-                            contentStyle={{
-                              backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
-                              border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
-                              borderRadius: "0.375rem",
-                              color: isDarkTheme ? "#f3f4f6" : "#111827",
-                            }}
-                          />
+                          <Tooltip formatter={(value) => `$${(value as number).toFixed(2)}`} />
                           <Legend />
                         </PieChart>
                       </ResponsiveContainer>
                     ) : (
                       <ResponsiveContainer width="100%" height={300}>
-                        <BarChart
-                          data={chartData}
-                          margin={{ top: 20, right: 30, left: 0, bottom: 60 }}
-                        >
-                          <CartesianGrid strokeDasharray="3 3" stroke={isDarkTheme ? "#374151" : "#e5e7eb"} />
-                          <XAxis
-                            dataKey="name"
-                            angle={-45}
-                            textAnchor="end"
-                            height={80}
-                            tick={{ fill: isDarkTheme ? "#9ca3af" : "#6b7280" }}
-                          />
-                          <YAxis
-                            tick={{ fill: isDarkTheme ? "#9ca3af" : "#6b7280" }}
-                            label={{ value: "Portfolio Value ($)", angle: -90, position: "insideLeft" }}
-                          />
-                          <Tooltip
-                            formatter={(value) => `$${(value as number).toFixed(2)}`}
-                            contentStyle={{
-                              backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
-                              border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
-                              borderRadius: "0.375rem",
-                              color: isDarkTheme ? "#f3f4f6" : "#111827",
-                            }}
-                          />
+                        <BarChart data={chartData}>
+                          <CartesianGrid strokeDasharray="3 3" stroke={theme === "dark" ? "#444" : "#ddd"} />
+                          <XAxis dataKey="name" stroke={theme === "dark" ? "#999" : "#666"} />
+                          <YAxis stroke={theme === "dark" ? "#999" : "#666"} />
+                          <Tooltip formatter={(value) => `$${(value as number).toFixed(2)}`} contentStyle={{ backgroundColor: theme === "dark" ? "#333" : "#fff", border: `1px solid ${theme === "dark" ? "#555" : "#ddd"}` }} />
                           <Bar dataKey="value" fill="#3b82f6" radius={[8, 8, 0, 0]} />
                         </BarChart>
                       </ResponsiveContainer>
                     )}
                   </div>
 
-                  <div className="w-full lg:w-1/2 space-y-4">
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-lg">Portfolio Summary</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Total Portfolio Value: <span className="font-bold text-foreground">${getTotalPortfolioValue().toFixed(2)}</span>
-                      </p>
-                    </div>
-                    <div className="space-y-2">
-                      <h4 className="font-medium">Holdings:</h4>
-                      <div className="space-y-1">
-                        {stocks.map((stock, index) => {
-                          const value = calculatePortfolioValue(stock);
-                          const percentage = (value / getTotalPortfolioValue()) * 100;
-                          return (
-                            <div key={index} className="flex justify-between text-sm">
-                              <span className="flex items-center gap-2">
-                                <div
-                                  className="w-3 h-3 rounded-full"
-                                  style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                                ></div>
-                                {stock.symbol}
-                              </span>
-                              <span className="text-muted-foreground">{percentage.toFixed(1)}%</span>
+                  <div>
+                    <h3 className="text-lg font-semibold mb-4">Portfolio Summary</h3>
+                    <div className={`p-4 rounded-lg ${theme === "dark" ? "bg-gray-700" : "bg-gray-100"}`}>
+                      <p className="text-sm text-gray-500 mb-2">Total Portfolio Value</p>
+                      <p className="text-2xl font-bold mb-4">${totalValue.toFixed(2)}</p>
+
+                      <h4 className="font-semibold mb-3">Holdings:</h4>
+                      <div className="space-y-2">
+                        {stocks.map((stock, index) => (
+                          <div key={stock.symbol} className="flex justify-between items-center text-sm">
+                            <div className="flex items-center gap-2">
+                              <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }} />
+                              <span>{stock.symbol}</span>
                             </div>
-                          );
-                        })}
+                            <span className="font-semibold">{((stock.currentPrice * stock.quantity) / totalValue * 100).toFixed(1)}%</span>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   </div>
@@ -929,63 +580,38 @@ export default function Home() {
               </div>
             )}
 
-            {/* News Feed Section */}
-            {(stocks.length > 0 || watchlist.length > 0) && news.length > 0 && (
-              <div className="mb-12 p-6 border border-border rounded-lg bg-card">
-                <div className="flex items-center justify-between mb-6">
+            {/* Financial News Section */}
+            {stocks.length > 0 && (
+              <div className={`rounded-lg p-6 mb-8 ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}>
+                <div className="flex justify-between items-center mb-6">
                   <div className="flex items-center gap-2">
-                    <Newspaper className="h-5 w-5" />
-                    <h2 className="text-xl font-semibold">Financial News</h2>
+                    <Newspaper size={24} />
+                    <h2 className="text-2xl font-bold">Financial News</h2>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-muted-foreground">
-                      Last updated: {formatRefreshTime(lastRefreshTime)}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => refreshNews()}
-                      disabled={isRefreshing}
-                      className="flex items-center gap-2"
-                    >
-                      <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
-                      {isRefreshing ? "Refreshing..." : "Refresh"}
-                    </Button>
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-gray-500">Last updated: {getTimeAgo(lastRefreshTime)}</span>
+                    <button onClick={handleRefreshNews} className={`p-2 rounded-lg transition-colors ${theme === "dark" ? "bg-gray-700 hover:bg-gray-600" : "bg-gray-200 hover:bg-gray-300"}`}>
+                      <RefreshCw size={18} />
+                    </button>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  {news.slice(0, 5).map((article) => (
-                    <div
-                      key={article.id}
-                      className={`border-b border-border pb-4 last:border-b-0 last:pb-0 hover:bg-muted/50 p-3 rounded transition-colors ${
-                        article.isMajor ? "border-l-4 border-l-orange-500" : ""
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-2">
-                            <span className="inline-block px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-100 text-xs font-semibold rounded">
-                              {article.symbol}
-                            </span>
-                            {article.isMajor && (
-                              <span className="inline-block px-2 py-1 bg-orange-100 dark:bg-orange-900 text-orange-800 dark:text-orange-100 text-xs font-semibold rounded">
-                                Major News
-                              </span>
-                            )}
-                            <span className="text-xs text-muted-foreground">{formatDate(article.publishedAt)}</span>
-                          </div>
-                          <h3 className="font-semibold text-sm mb-1 line-clamp-2">{article.title}</h3>
-                          <p className="text-sm text-muted-foreground line-clamp-2">{article.description}</p>
-                          <p className="text-xs text-muted-foreground mt-2">{article.source}</p>
+                  {newsArticles.slice(0, 5).map((article) => (
+                    <div key={article.id} className={`p-4 rounded-lg border-l-4 ${article.isMajor ? (theme === "dark" ? "border-orange-500 bg-gray-700" : "border-orange-500 bg-orange-50") : theme === "dark" ? "border-gray-600 bg-gray-700" : "border-gray-300 bg-gray-50"}`}>
+                      <div className="flex justify-between items-start mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-blue-600">{article.symbol}</span>
+                          {article.isMajor && <span className="bg-orange-500 text-white text-xs px-2 py-1 rounded">Major News</span>}
                         </div>
-                        <a
-                          href={article.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex-shrink-0 mt-1"
-                        >
-                          <ExternalLink className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+                        <span className="text-sm text-gray-500">{getTimeAgo(new Date(article.publishedAt))}</span>
+                      </div>
+                      <h3 className="font-semibold mb-2">{article.title}</h3>
+                      <p className="text-sm text-gray-600 mb-3">{article.description}</p>
+                      <div className="flex justify-between items-center">
+                        <span className="text-xs text-gray-500">{article.source}</span>
+                        <a href={article.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:text-blue-800">
+                          <ExternalLink size={16} />
                         </a>
                       </div>
                     </div>
@@ -995,190 +621,178 @@ export default function Home() {
             )}
 
             {/* Stock List */}
-            <div>
-              <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
-                <h2 className="text-xl font-semibold">Stock List</h2>
-                {stocks.length > 0 && (
-                  <div className="flex gap-2 flex-wrap">
-                    <SortButton field="symbol" label="Symbol" />
-                    <SortButton field="quantity" label="Quantity" />
-                    <SortButton field="profitLoss" label="Profit/Loss" />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={exportToCSV}
-                      className="flex items-center gap-2"
-                    >
-                      <Download className="h-4 w-4" />
-                      Export CSV
-                    </Button>
-                  </div>
-                )}
-              </div>
-
-              {/* Search Bar */}
-              {stocks.length > 0 && (
-                <div className="mb-6 relative">
-                  <Input
-                    type="text"
-                    placeholder="Search by stock symbol (e.g., AAPL, GOOGL)..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pr-10"
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-              )}
+            <div className={`rounded-lg p-6 ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}>
+              <h2 className="text-2xl font-bold mb-6">Stock List</h2>
 
               {stocks.length === 0 ? (
-                <p className="text-muted-foreground">No stocks added</p>
-              ) : getFilteredAndSortedStocks().length === 0 ? (
-                <p className="text-muted-foreground">
-                  No stocks found matching "{searchQuery}"
-                </p>
+                <p className="text-gray-500">No stocks added</p>
               ) : (
-                <div className="space-y-6">
-                  {getFilteredAndSortedStocks().map((stock, index) => {
-                    const profitLoss = calculateProfitLoss(stock);
-                    const isProfit = profitLoss >= 0;
-                    const alert = priceAlerts.find((a) => a.symbol === stock.symbol);
-                    const isAlertExpanded = expandedAlerts.has(stock.symbol);
-
-                    return (
-                      <div
-                        key={index}
-                        className="border-t border-border pt-4 first:border-t-0 first:pt-0"
+                <>
+                  {/* Sort and Search Controls */}
+                  <div className="mb-6 space-y-4">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => {
+                          if (sortField === "symbol") {
+                            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                          } else {
+                            setSortField("symbol");
+                            setSortOrder("asc");
+                          }
+                        }}
+                        className={`px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2 ${sortField === "symbol" ? (theme === "dark" ? "bg-blue-600 text-white" : "bg-blue-500 text-white") : theme === "dark" ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-200 text-gray-700 hover:bg-gray-300"}`}
                       >
-                        <div className="space-y-1 text-sm mb-4">
-                          <p>
-                            <span className="font-medium">Symbol:</span> {stock.symbol}
-                          </p>
-                          <p>
-                            <span className="font-medium">Quantity:</span> {stock.quantity}
-                          </p>
-                          <p>
-                            <span className="font-medium">Purchase Price:</span>{" "}
-                            {stock.purchasePrice.toFixed(2)}
-                          </p>
-                          <p>
-                            <span className="font-medium">Current Price:</span>{" "}
-                            {stock.currentPrice.toFixed(2)}
-                          </p>
-                          <p
-                            className={
-                              isProfit ? "text-green-600 dark:text-green-500" : "text-red-600 dark:text-red-500"
-                            }
-                          >
-                            <span className="font-medium">Profit/Loss:</span>{" "}
-                            {profitLoss.toFixed(2)}
-                          </p>
-                        </div>
+                        Symbol
+                        {sortField === "symbol" && <ArrowUpDown size={16} />}
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (sortField === "quantity") {
+                            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                          } else {
+                            setSortField("quantity");
+                            setSortOrder("asc");
+                          }
+                        }}
+                        className={`px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2 ${sortField === "quantity" ? (theme === "dark" ? "bg-blue-600 text-white" : "bg-blue-500 text-white") : theme === "dark" ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-200 text-gray-700 hover:bg-gray-300"}`}
+                      >
+                        Quantity
+                        {sortField === "quantity" && <ArrowUpDown size={16} />}
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (sortField === "profitLoss") {
+                            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                          } else {
+                            setSortField("profitLoss");
+                            setSortOrder("asc");
+                          }
+                        }}
+                        className={`px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2 ${sortField === "profitLoss" ? (theme === "dark" ? "bg-blue-600 text-white" : "bg-blue-500 text-white") : theme === "dark" ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-200 text-gray-700 hover:bg-gray-300"}`}
+                      >
+                        Profit/Loss
+                        {sortField === "profitLoss" && <ArrowUpDown size={16} />}
+                      </button>
+                      <button onClick={handleExportCSV} className={`px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2 ${theme === "dark" ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-200 text-gray-700 hover:bg-gray-300"}`}>
+                        <Download size={16} />
+                        Export CSV
+                      </button>
+                    </div>
 
-                        {/* Price Alert Section */}
-                        <div className="bg-muted/50 p-4 rounded-lg">
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="flex items-center gap-2">
-                              <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                              <span className="text-sm font-medium">Price Alert</span>
+                    {/* Search */}
+                    <div className="relative">
+                      <Input
+                        placeholder="Search by symbol..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className={`pr-10 ${theme === "dark" ? "bg-gray-700 border-gray-600 text-white" : ""}`}
+                      />
+                      {searchQuery && (
+                        <button onClick={() => setSearchQuery("")} className="absolute right-3 top-2.5 text-gray-500 hover:text-gray-700">
+                          <X size={20} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Stock Items */}
+                  {sortedStocks.length === 0 ? (
+                    <p className="text-gray-500">No stocks match your search</p>
+                  ) : (
+                    <div className="space-y-4">
+                      {sortedStocks.map((stock) => {
+                        const profitLoss = (stock.currentPrice - stock.purchasePrice) * stock.quantity;
+                        const isProfit = profitLoss >= 0;
+                        const alert = priceAlerts.find((a) => a.symbol === stock.symbol);
+
+                        return (
+                          <div key={stock.symbol} className={`p-4 rounded-lg border ${theme === "dark" ? "border-gray-700 bg-gray-700" : "border-gray-300 bg-gray-50"}`}>
+                            <div className="flex justify-between items-start mb-3">
+                              <div>
+                                <h3 className="text-lg font-bold">{stock.symbol}</h3>
+                                <p className="text-sm text-gray-500">
+                                  {stock.quantity} shares @ ${stock.purchasePrice.toFixed(2)}
+                                </p>
+                              </div>
+                              <button onClick={() => handleRemoveStock(stock.symbol)} className={`p-2 rounded-lg transition-colors ${theme === "dark" ? "bg-red-900 hover:bg-red-800 text-red-200" : "bg-red-100 hover:bg-red-200 text-red-700"}`}>
+                                <Trash2 size={18} />
+                              </button>
                             </div>
-                            <div className="flex gap-2">
-                              {alert && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleRemovePriceAlert(stock.symbol)}
-                                  className="text-red-600 hover:text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20"
+
+                            <div className="grid grid-cols-2 gap-4 mb-4">
+                              <div>
+                                <p className="text-xs text-gray-500 mb-1">Current Price</p>
+                                <p className="text-lg font-semibold">${stock.currentPrice.toFixed(2)}</p>
+                              </div>
+                              <div>
+                                <p className="text-xs text-gray-500 mb-1">Profit/Loss</p>
+                                <p className={`text-lg font-semibold ${isProfit ? "text-green-600" : "text-red-600"}`}>
+                                  {isProfit ? "+" : ""}${profitLoss.toFixed(2)}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Price Alert */}
+                            <div className="mb-4">
+                              {alert && alert.upperTarget ? (
+                                <p className="text-sm text-green-600 mb-2">
+                                  ✓ Alert set: Upper: ${alert.upperTarget.toFixed(2)} {alert.lowerTarget ? `| Lower: $${alert.lowerTarget.toFixed(2)}` : ""}
+                                </p>
+                              ) : null}
+                              <div className="flex gap-2">
+                                <button
+                                  onClick={() => {
+                                    const upper = prompt("Upper target price (optional):");
+                                    const lower = prompt("Lower target price (optional):");
+                                    handleSetPriceAlert(stock.symbol, upper ? parseFloat(upper) : undefined, lower ? parseFloat(lower) : undefined);
+                                  }}
+                                  className={`px-3 py-1 rounded text-sm font-semibold transition-colors ${alert ? (theme === "dark" ? "bg-green-700 text-green-200 hover:bg-green-600" : "bg-green-200 text-green-700 hover:bg-green-300") : theme === "dark" ? "bg-gray-600 text-gray-200 hover:bg-gray-500" : "bg-gray-300 text-gray-700 hover:bg-gray-400"}`}
                                 >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              )}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  const updated = new Set(expandedAlerts);
-                                  if (updated.has(stock.symbol)) {
-                                    updated.delete(stock.symbol);
-                                  } else {
-                                    updated.add(stock.symbol);
-                                  }
-                                  setExpandedAlerts(updated);
-                                }}
+                                  {alert ? "Edit Alert" : "Set Alert"}
+                                </button>
+                                {alert && (
+                                  <button onClick={() => handleRemovePriceAlert(stock.symbol)} className={`px-3 py-1 rounded text-sm font-semibold transition-colors ${theme === "dark" ? "bg-red-900 text-red-200 hover:bg-red-800" : "bg-red-200 text-red-700 hover:bg-red-300"}`}>
+                                    Remove Alert
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Notes Section */}
+                            <div className={`p-3 rounded-lg ${theme === "dark" ? "bg-gray-600" : "bg-white"}`}>
+                              <button
+                                onClick={() => setExpandedNotes(expandedNotes === stock.symbol ? null : stock.symbol)}
+                                className="flex items-center gap-2 text-sm font-semibold mb-2 hover:text-blue-600 transition-colors"
                               >
-                                {isAlertExpanded ? "Hide" : "Set Alert"}
-                              </Button>
+                                <MessageSquare size={16} />
+                                {stock.notes ? "Edit Notes" : "Add Notes"}
+                              </button>
+                              {expandedNotes === stock.symbol && (
+                                <div className="mt-2">
+                                  <textarea
+                                    value={stock.notes || ""}
+                                    onChange={(e) => handleUpdateNotes(stock.symbol, e.target.value)}
+                                    placeholder="Add personal notes about this stock..."
+                                    className={`w-full p-2 rounded border text-sm resize-none h-24 ${theme === "dark" ? "bg-gray-700 border-gray-500 text-white" : "bg-white border-gray-300"}`}
+                                  />
+                                  <button
+                                    onClick={() => setExpandedNotes(null)}
+                                    className="mt-2 px-3 py-1 bg-blue-600 text-white rounded text-sm font-semibold hover:bg-blue-700 transition-colors"
+                                  >
+                                    Done
+                                  </button>
+                                </div>
+                              )}
+                              {stock.notes && expandedNotes !== stock.symbol && (
+                                <p className={`text-sm whitespace-pre-wrap ${theme === "dark" ? "text-gray-300" : "text-gray-700"}`}>{stock.notes}</p>
+                              )}
                             </div>
                           </div>
-
-                          {alert && (
-                            <div className="mb-3 p-2 bg-green-100 dark:bg-green-900/20 rounded text-sm">
-                              <p className="text-green-800 dark:text-green-200">
-                                Alert set: {alert.upperTarget && `Upper: $${alert.upperTarget.toFixed(2)}`}
-                                {alert.upperTarget && alert.lowerTarget && " | "}
-                                {alert.lowerTarget && `Lower: $${alert.lowerTarget.toFixed(2)}`}
-                              </p>
-                            </div>
-                          )}
-
-                          {isAlertExpanded && (
-                            <div className="space-y-3">
-                              <div>
-                                <label className="block text-xs text-muted-foreground mb-1">
-                                  Upper Target Price (optional)
-                                </label>
-                                <Input
-                                  type="number"
-                                  step="0.01"
-                                  placeholder="e.g., 200.00"
-                                  value={alertUpperTarget[stock.symbol] || ""}
-                                  onChange={(e) =>
-                                    setAlertUpperTarget({
-                                      ...alertUpperTarget,
-                                      [stock.symbol]: e.target.value,
-                                    })
-                                  }
-                                  className="w-full"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-xs text-muted-foreground mb-1">
-                                  Lower Target Price (optional)
-                                </label>
-                                <Input
-                                  type="number"
-                                  step="0.01"
-                                  placeholder="e.g., 150.00"
-                                  value={alertLowerTarget[stock.symbol] || ""}
-                                  onChange={(e) =>
-                                    setAlertLowerTarget({
-                                      ...alertLowerTarget,
-                                      [stock.symbol]: e.target.value,
-                                    })
-                                  }
-                                  className="w-full"
-                                />
-                              </div>
-                              <Button
-                                size="sm"
-                                onClick={() => handleSetPriceAlert(stock.symbol)}
-                                className="w-full"
-                              >
-                                Set Price Alert
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </> 
               )}
             </div>
           </>
@@ -1187,172 +801,111 @@ export default function Home() {
         {/* Watchlist Tab */}
         {activeTab === "watchlist" && (
           <>
-            {/* Add to Watchlist Form */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 items-end">
-              <div className="flex-1">
-                <label className="block text-sm mb-2 text-muted-foreground">
-                  Stock Symbol
-                </label>
-                <Input
-                  type="text"
-                  placeholder="e.g., TSLA, MSFT"
-                  value={watchlistSymbol}
-                  onChange={(e) => setWatchlistSymbol(e.target.value)}
-                  className="w-full"
-                />
+            {/* Watchlist Input Form */}
+            <div className={`rounded-lg p-6 mb-8 ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}>
+              <div className="flex gap-4">
+                <div className="flex-1">
+                  <label className="block text-sm font-medium mb-2">Stock Symbol</label>
+                  <Input placeholder="e.g., TSLA, MSFT" className={theme === "dark" ? "bg-gray-700 border-gray-600 text-white" : ""} />
+                </div>
+                <div className="flex items-end">
+                  <button onClick={handleAddToWatchlist} className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg transition-colors">
+                    Add to Watchlist
+                  </button>
+                </div>
               </div>
-              <Button onClick={handleAddToWatchlist} className="w-full sm:w-auto px-8">
-                Add to Watchlist
-              </Button>
             </div>
 
             {/* Watchlist Items */}
-            <div>
-              <h2 className="text-xl font-semibold mb-6">My Watchlist</h2>
+            <div className={`rounded-lg p-6 ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}>
+              <h2 className="text-2xl font-bold mb-6">My Watchlist</h2>
 
               {watchlist.length === 0 ? (
-                <p className="text-muted-foreground">No stocks in your watchlist</p>
+                <p className="text-gray-500">No stocks in your watchlist</p>
               ) : (
                 <div className="space-y-4">
-                  {watchlist.map((item, index) => {
-                    const { change, changePercent } = getPriceChange(item);
-                    const isUp = change >= 0;
+                  {watchlist.map((item) => {
+                    const priceChange = item.currentPrice - item.previousPrice;
+                    const percentChange = (priceChange / item.previousPrice) * 100;
                     const alert = priceAlerts.find((a) => a.symbol === item.symbol);
-                    const isAlertExpanded = expandedAlerts.has(item.symbol);
 
                     return (
-                      <div
-                        key={index}
-                        className="border border-border rounded-lg p-4 bg-card hover:bg-muted/50 transition-colors"
-                      >
-                        <div className="flex items-start justify-between mb-4">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-3 mb-2">
-                              <h3 className="text-lg font-semibold">{item.symbol}</h3>
-                              <div className="flex items-center gap-1">
-                                {isUp ? (
-                                  <TrendingUp className="h-4 w-4 text-green-600 dark:text-green-400" />
-                                ) : (
-                                  <TrendingDown className="h-4 w-4 text-red-600 dark:text-red-400" />
-                                )}
-                                <span
-                                  className={
-                                    isUp
-                                      ? "text-green-600 dark:text-green-400 font-semibold"
-                                      : "text-red-600 dark:text-red-400 font-semibold"
-                                  }
-                                >
-                                  {isUp ? "+" : ""}{changePercent.toFixed(2)}%
-                                </span>
-                              </div>
-                            </div>
-                            <p className="text-2xl font-bold">${item.currentPrice.toFixed(2)}</p>
-                            <p className="text-sm text-muted-foreground">
-                              Added {new Date(item.addedDate).toLocaleDateString()}
-                            </p>
+                      <div key={item.symbol} className={`p-4 rounded-lg border ${theme === "dark" ? "border-gray-700 bg-gray-700" : "border-gray-300 bg-gray-50"}`}>
+                        <div className="flex justify-between items-start mb-3">
+                          <div>
+                            <h3 className="text-lg font-bold flex items-center gap-2">
+                              {item.symbol}
+                              <span className={`text-sm font-semibold flex items-center gap-1 ${priceChange >= 0 ? "text-green-600" : "text-red-600"}`}>
+                                {priceChange >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+                                {priceChange >= 0 ? "+" : ""}
+                                {percentChange.toFixed(2)}%
+                              </span>
+                            </h3>
+                            <p className="text-sm text-gray-500">Added {item.addedDate}</p>
                           </div>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleRemoveFromWatchlist(item.symbol)}
-                            className="text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          <button onClick={() => handleRemoveWatchlistItem(item.symbol)} className={`p-2 rounded-lg transition-colors ${theme === "dark" ? "bg-red-900 hover:bg-red-800 text-red-200" : "bg-red-100 hover:bg-red-200 text-red-700"}`}>
+                            <Trash2 size={18} />
+                          </button>
                         </div>
 
-                        {/* Price Alert Section for Watchlist */}
-                        <div className="bg-muted/50 p-4 rounded-lg">
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="flex items-center gap-2">
-                              <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                              <span className="text-sm font-medium">Price Alert</span>
-                            </div>
-                            <div className="flex gap-2">
-                              {alert && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleRemovePriceAlert(item.symbol)}
-                                  className="text-red-600 hover:text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              )}
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  const updated = new Set(expandedAlerts);
-                                  if (updated.has(item.symbol)) {
-                                    updated.delete(item.symbol);
-                                  } else {
-                                    updated.add(item.symbol);
-                                  }
-                                  setExpandedAlerts(updated);
-                                }}
-                              >
-                                {isAlertExpanded ? "Hide" : "Set Alert"}
-                              </Button>
-                            </div>
-                          </div>
+                        <div className="mb-4">
+                          <p className="text-xs text-gray-500 mb-1">Current Price</p>
+                          <p className="text-2xl font-bold">${item.currentPrice.toFixed(2)}</p>
+                        </div>
 
-                          {alert && (
-                            <div className="mb-3 p-2 bg-green-100 dark:bg-green-900/20 rounded text-sm">
-                              <p className="text-green-800 dark:text-green-200">
-                                Alert set: {alert.upperTarget && `Upper: $${alert.upperTarget.toFixed(2)}`}
-                                {alert.upperTarget && alert.lowerTarget && " | "}
-                                {alert.lowerTarget && `Lower: $${alert.lowerTarget.toFixed(2)}`}
-                              </p>
+                        {/* Price Alert */}
+                        <div className="mb-4">
+                          {alert && alert.upperTarget ? (
+                            <p className="text-sm text-green-600 mb-2">
+                              ✓ Alert set: Upper: ${alert.upperTarget.toFixed(2)} {alert.lowerTarget ? `| Lower: $${alert.lowerTarget.toFixed(2)}` : ""}
+                            </p>
+                          ) : null}
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => {
+                                const upper = prompt("Upper target price (optional):");
+                                const lower = prompt("Lower target price (optional):");
+                                handleSetPriceAlert(item.symbol, upper ? parseFloat(upper) : undefined, lower ? parseFloat(lower) : undefined);
+                              }}
+                              className={`px-3 py-1 rounded text-sm font-semibold transition-colors ${alert ? (theme === "dark" ? "bg-green-700 text-green-200 hover:bg-green-600" : "bg-green-200 text-green-700 hover:bg-green-300") : theme === "dark" ? "bg-gray-600 text-gray-200 hover:bg-gray-500" : "bg-gray-300 text-gray-700 hover:bg-gray-400"}`}
+                            >
+                              {alert ? "Edit Alert" : "Set Alert"}
+                            </button>
+                            {alert && (
+                              <button onClick={() => handleRemovePriceAlert(item.symbol)} className={`px-3 py-1 rounded text-sm font-semibold transition-colors ${theme === "dark" ? "bg-red-900 text-red-200 hover:bg-red-800" : "bg-red-200 text-red-700 hover:bg-red-300"}`}>
+                                Remove Alert
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Notes Section */}
+                        <div className={`p-3 rounded-lg ${theme === "dark" ? "bg-gray-600" : "bg-white"}`}>
+                          <button
+                            onClick={() => setExpandedWatchlistNotes(expandedWatchlistNotes === item.symbol ? null : item.symbol)}
+                            className="flex items-center gap-2 text-sm font-semibold mb-2 hover:text-blue-600 transition-colors"
+                          >
+                            <MessageSquare size={16} />
+                            {item.notes ? "Edit Notes" : "Add Notes"}
+                          </button>
+                          {expandedWatchlistNotes === item.symbol && (
+                            <div className="mt-2">
+                              <textarea
+                                value={item.notes || ""}
+                                onChange={(e) => handleUpdateWatchlistNotes(item.symbol, e.target.value)}
+                                placeholder="Add personal notes about this stock..."
+                                className={`w-full p-2 rounded border text-sm resize-none h-24 ${theme === "dark" ? "bg-gray-700 border-gray-500 text-white" : "bg-white border-gray-300"}`}
+                              />
+                              <button
+                                onClick={() => setExpandedWatchlistNotes(null)}
+                                className="mt-2 px-3 py-1 bg-blue-600 text-white rounded text-sm font-semibold hover:bg-blue-700 transition-colors"
+                              >
+                                Done
+                              </button>
                             </div>
                           )}
-
-                          {isAlertExpanded && (
-                            <div className="space-y-3">
-                              <div>
-                                <label className="block text-xs text-muted-foreground mb-1">
-                                  Upper Target Price (optional)
-                                </label>
-                                <Input
-                                  type="number"
-                                  step="0.01"
-                                  placeholder="e.g., 200.00"
-                                  value={alertUpperTarget[item.symbol] || ""}
-                                  onChange={(e) =>
-                                    setAlertUpperTarget({
-                                      ...alertUpperTarget,
-                                      [item.symbol]: e.target.value,
-                                    })
-                                  }
-                                  className="w-full"
-                                />
-                              </div>
-                              <div>
-                                <label className="block text-xs text-muted-foreground mb-1">
-                                  Lower Target Price (optional)
-                                </label>
-                                <Input
-                                  type="number"
-                                  step="0.01"
-                                  placeholder="e.g., 150.00"
-                                  value={alertLowerTarget[item.symbol] || ""}
-                                  onChange={(e) =>
-                                    setAlertLowerTarget({
-                                      ...alertLowerTarget,
-                                      [item.symbol]: e.target.value,
-                                    })
-                                  }
-                                  className="w-full"
-                                />
-                              </div>
-                              <Button
-                                size="sm"
-                                onClick={() => handleSetPriceAlert(item.symbol)}
-                                className="w-full"
-                              >
-                                Set Price Alert
-                              </Button>
-                            </div>
+                          {item.notes && expandedWatchlistNotes !== item.symbol && (
+                            <p className={`text-sm whitespace-pre-wrap ${theme === "dark" ? "text-gray-300" : "text-gray-700"}`}>{item.notes}</p>
                           )}
                         </div>
                       </div>
@@ -1363,7 +916,7 @@ export default function Home() {
             </div>
           </>
         )}
-      </div>
+      </main>
     </div>
   );
 }
