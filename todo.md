@@ -95,3 +95,15 @@
 - [x] Display alert status for each stock
 - [x] Allow users to edit or remove price alerts
 - [x] Test price alert functionality
+
+## Watchlist Feature
+
+- [x] Add watchlist tab/section separate from portfolio
+- [x] Allow users to add stocks to watchlist by symbol
+- [x] Display watchlist with current prices and price changes
+- [x] Show price change percentage and direction (up/down)
+- [x] Allow users to remove stocks from watchlist
+- [x] Set price alerts for watchlist stocks
+- [x] Store watchlist in localStorage
+- [x] Display watchlist news feed
+- [x] Test watchlist functionality

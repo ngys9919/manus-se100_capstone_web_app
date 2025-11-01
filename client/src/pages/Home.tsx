@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2 } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2, Star, TrendingUp, TrendingDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 
@@ -10,6 +10,13 @@ interface Stock {
   quantity: number;
   purchasePrice: number;
   currentPrice: number;
+}
+
+interface WatchlistItem {
+  symbol: string;
+  currentPrice: number;
+  previousPrice: number;
+  addedDate: string;
 }
 
 interface PriceAlert {
@@ -37,6 +44,7 @@ interface NewsArticle {
 type SortField = "symbol" | "quantity" | "profitLoss" | null;
 type SortOrder = "asc" | "desc";
 type ChartType = "pie" | "bar";
+type TabType = "portfolio" | "watchlist";
 
 // Color palette for charts
 const COLORS = [
@@ -144,9 +152,11 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
 export default function Home() {
   const { theme, toggleTheme } = useTheme();
   const [stocks, setStocks] = useState<Stock[]>([]);
+  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [symbol, setSymbol] = useState("");
   const [quantity, setQuantity] = useState("");
   const [boughtAt, setBoughtAt] = useState("");
+  const [watchlistSymbol, setWatchlistSymbol] = useState("");
   const [sortField, setSortField] = useState<SortField>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
   const [searchQuery, setSearchQuery] = useState("");
@@ -162,8 +172,9 @@ export default function Home() {
   const [alertUpperTarget, setAlertUpperTarget] = useState<{ [key: string]: string }>({});
   const [alertLowerTarget, setAlertLowerTarget] = useState<{ [key: string]: string }>({});
   const [triggeredAlerts, setTriggeredAlerts] = useState<Set<string>>(new Set());
+  const [activeTab, setActiveTab] = useState<TabType>("portfolio");
 
-  // Load stocks from localStorage on mount
+  // Load data from localStorage on mount
   useEffect(() => {
     const savedStocks = localStorage.getItem("stocks");
     if (savedStocks) {
@@ -171,6 +182,15 @@ export default function Home() {
         setStocks(JSON.parse(savedStocks));
       } catch (e) {
         console.error("Error loading stocks:", e);
+      }
+    }
+
+    const savedWatchlist = localStorage.getItem("watchlist");
+    if (savedWatchlist) {
+      try {
+        setWatchlist(JSON.parse(savedWatchlist));
+      } catch (e) {
+        console.error("Error loading watchlist:", e);
       }
     }
 
@@ -215,7 +235,7 @@ export default function Home() {
   // Check price alerts when stocks update
   useEffect(() => {
     checkPriceAlerts();
-  }, [stocks]);
+  }, [stocks, watchlist]);
 
   // Request notification permission
   const requestNotificationPermission = async () => {
@@ -259,8 +279,12 @@ export default function Home() {
     if (!notificationsEnabled || Notification.permission !== "granted") return;
 
     priceAlerts.forEach((alert) => {
+      // Check portfolio stocks
       const stock = stocks.find((s) => s.symbol === alert.symbol);
-      if (!stock) return;
+      const watchItem = watchlist.find((w) => w.symbol === alert.symbol);
+      const currentPrice = stock?.currentPrice || watchItem?.currentPrice;
+
+      if (!currentPrice) return;
 
       const alertId = `${alert.symbol}-${alert.upperTarget}-${alert.lowerTarget}`;
 
@@ -270,18 +294,18 @@ export default function Home() {
       let triggered = false;
       let message = "";
 
-      if (alert.upperTarget && stock.currentPrice >= alert.upperTarget) {
+      if (alert.upperTarget && currentPrice >= alert.upperTarget) {
         triggered = true;
         message = `reached $${alert.upperTarget}`;
-      } else if (alert.lowerTarget && stock.currentPrice <= alert.lowerTarget) {
+      } else if (alert.lowerTarget && currentPrice <= alert.lowerTarget) {
         triggered = true;
         message = `dropped to $${alert.lowerTarget}`;
       }
 
       if (triggered) {
-        sendNotification(`🚨 ${stock.symbol} Price Alert`, {
-          body: `${stock.symbol} ${message}. Current price: $${stock.currentPrice.toFixed(2)}`,
-          tag: stock.symbol,
+        sendNotification(`🚨 ${alert.symbol} Price Alert`, {
+          body: `${alert.symbol} ${message}. Current price: $${currentPrice.toFixed(2)}`,
+          tag: alert.symbol,
           requireInteraction: true,
         });
 
@@ -324,13 +348,18 @@ export default function Home() {
   };
 
   // Function to refresh news
-  const refreshNews = (stocksList: Stock[] = stocks) => {
+  const refreshNews = (stocksList: Stock[] = stocks, watchlistItems: WatchlistItem[] = watchlist) => {
     setIsRefreshing(true);
     // Simulate network delay
     setTimeout(() => {
-      if (stocksList.length > 0) {
-        const symbols = stocksList.map((s) => s.symbol);
-        const mockNews = generateMockNews(symbols);
+      const allSymbols = [
+        ...stocksList.map((s) => s.symbol),
+        ...watchlistItems.map((w) => w.symbol),
+      ];
+      const uniqueSymbols = Array.from(new Set(allSymbols));
+      
+      if (uniqueSymbols.length > 0) {
+        const mockNews = generateMockNews(uniqueSymbols);
         setNews(mockNews);
         setLastRefreshTime(new Date());
         
@@ -341,19 +370,19 @@ export default function Home() {
     }, 300);
   };
 
-  // Fetch news when stocks change
+  // Fetch news when stocks or watchlist change
   useEffect(() => {
-    if (stocks.length > 0) {
-      refreshNews(stocks);
+    if (stocks.length > 0 || watchlist.length > 0) {
+      refreshNews(stocks, watchlist);
     } else {
       setNews([]);
       setLastRefreshTime(null);
     }
-  }, [stocks]);
+  }, [stocks, watchlist]);
 
   // Auto-refresh news every 15 minutes
   useEffect(() => {
-    if (stocks.length === 0) return;
+    if (stocks.length === 0 && watchlist.length === 0) return;
 
     // Refresh immediately on mount
     refreshNews();
@@ -365,14 +394,15 @@ export default function Home() {
 
     // Cleanup interval on unmount
     return () => clearInterval(refreshInterval);
-  }, [stocks.length]);
+  }, [stocks.length, watchlist.length]);
 
   // Fetch current price for a stock symbol (simulated for demo)
-  const fetchCurrentPrice = async (stockSymbol: string, purchasePrice: number): Promise<number> => {
+  const fetchCurrentPrice = async (stockSymbol: string, purchasePrice?: number): Promise<number> => {
     // For demo purposes, generate a random price variation
     // In production, this would call a real stock API
+    const basePrice = purchasePrice || 100;
     const variation = 0.8 + Math.random() * 0.4; // Random between 0.8 and 1.2
-    return purchasePrice * variation;
+    return basePrice * variation;
   };
 
   const handleAddStock = async () => {
@@ -401,6 +431,46 @@ export default function Home() {
     setSymbol("");
     setQuantity("");
     setBoughtAt("");
+  };
+
+  const handleAddToWatchlist = async () => {
+    const trimmedSymbol = watchlistSymbol.trim().toUpperCase();
+
+    if (!trimmedSymbol) {
+      return;
+    }
+
+    // Check if already in watchlist
+    if (watchlist.some((w) => w.symbol === trimmedSymbol)) {
+      return;
+    }
+
+    // Check if already in portfolio
+    if (stocks.some((s) => s.symbol === trimmedSymbol)) {
+      return;
+    }
+
+    const currentPrice = await fetchCurrentPrice(trimmedSymbol, 100);
+
+    const newWatchlistItem: WatchlistItem = {
+      symbol: trimmedSymbol,
+      currentPrice: currentPrice,
+      previousPrice: currentPrice,
+      addedDate: new Date().toISOString(),
+    };
+
+    const updatedWatchlist = [...watchlist, newWatchlistItem];
+    setWatchlist(updatedWatchlist);
+    localStorage.setItem("watchlist", JSON.stringify(updatedWatchlist));
+    
+    // Clear form
+    setWatchlistSymbol("");
+  };
+
+  const handleRemoveFromWatchlist = (symbolToRemove: string) => {
+    const updatedWatchlist = watchlist.filter((w) => w.symbol !== symbolToRemove);
+    setWatchlist(updatedWatchlist);
+    localStorage.setItem("watchlist", JSON.stringify(updatedWatchlist));
   };
 
   const calculateProfitLoss = (stock: Stock) => {
@@ -626,6 +696,12 @@ export default function Home() {
     return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   };
 
+  const getPriceChange = (watchItem: WatchlistItem) => {
+    const change = watchItem.currentPrice - watchItem.previousPrice;
+    const changePercent = (change / watchItem.previousPrice) * 100;
+    return { change, changePercent };
+  };
+
   const chartData = getChartData();
   const isDarkTheme = theme === "dark";
 
@@ -664,426 +740,629 @@ export default function Home() {
           <span className="text-4xl">😎</span>
         </div>
 
-        {/* Input Form */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-8 items-end">
-          <div className="flex-1">
-            <label className="block text-sm mb-2 text-muted-foreground">
-              Stock
-            </label>
-            <Input
-              type="text"
-              placeholder=""
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value)}
-              className="w-full"
-            />
-          </div>
-          <div className="flex-1">
-            <label className="block text-sm mb-2 text-muted-foreground">
-              Quantity
-            </label>
-            <Input
-              type="number"
-              placeholder=""
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              className="w-full"
-            />
-          </div>
-          <div className="flex-1">
-            <label className="block text-sm mb-2 text-muted-foreground">
-              Bought At
-            </label>
-            <Input
-              type="number"
-              step="0.01"
-              placeholder=""
-              value={boughtAt}
-              onChange={(e) => setBoughtAt(e.target.value)}
-              className="w-full"
-            />
-          </div>
-          <Button onClick={handleAddStock} className="w-full sm:w-auto px-8">
-            Add
+        {/* Tab Navigation */}
+        <div className="flex gap-4 mb-8 border-b border-border">
+          <Button
+            variant={activeTab === "portfolio" ? "default" : "ghost"}
+            onClick={() => setActiveTab("portfolio")}
+            className="rounded-b-none"
+          >
+            Portfolio
+          </Button>
+          <Button
+            variant={activeTab === "watchlist" ? "default" : "ghost"}
+            onClick={() => setActiveTab("watchlist")}
+            className="rounded-b-none"
+          >
+            Watchlist
           </Button>
         </div>
 
-        {/* Pie/Bar Chart Section */}
-        {stocks.length > 0 && (
-          <div className="mb-12 p-6 border border-border rounded-lg bg-card">
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-semibold">Asset Allocation</h2>
-              <div className="flex gap-2">
-                <Button
-                  variant={chartType === "pie" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => handleChartTypeChange("pie")}
-                  className="flex items-center gap-2"
-                >
-                  <PieChartIcon className="h-4 w-4" />
-                  Pie Chart
-                </Button>
-                <Button
-                  variant={chartType === "bar" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => handleChartTypeChange("bar")}
-                  className="flex items-center gap-2"
-                >
-                  <BarChart3 className="h-4 w-4" />
-                  Bar Chart
-                </Button>
+        {/* Portfolio Tab */}
+        {activeTab === "portfolio" && (
+          <>
+            {/* Input Form */}
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-8 items-end">
+              <div className="flex-1">
+                <label className="block text-sm mb-2 text-muted-foreground">
+                  Stock
+                </label>
+                <Input
+                  type="text"
+                  placeholder=""
+                  value={symbol}
+                  onChange={(e) => setSymbol(e.target.value)}
+                  className="w-full"
+                />
               </div>
+              <div className="flex-1">
+                <label className="block text-sm mb-2 text-muted-foreground">
+                  Quantity
+                </label>
+                <Input
+                  type="number"
+                  placeholder=""
+                  value={quantity}
+                  onChange={(e) => setQuantity(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="block text-sm mb-2 text-muted-foreground">
+                  Bought At
+                </label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder=""
+                  value={boughtAt}
+                  onChange={(e) => setBoughtAt(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+              <Button onClick={handleAddStock} className="w-full sm:w-auto px-8">
+                Add
+              </Button>
             </div>
 
-            <div className="flex flex-col lg:flex-row items-center justify-center gap-8">
-              <div className="w-full lg:w-1/2">
-                {chartType === "pie" ? (
-                  <ResponsiveContainer width="100%" height={300}>
-                    <PieChart>
-                      <Pie
-                        data={chartData}
-                        cx="50%"
-                        cy="50%"
-                        labelLine={false}
-                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                        outerRadius={100}
-                        fill="#8884d8"
-                        dataKey="value"
-                      >
-                        {chartData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip
-                        formatter={(value) => `$${(value as number).toFixed(2)}`}
-                        contentStyle={{
-                          backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
-                          border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
-                          borderRadius: "0.375rem",
-                          color: isDarkTheme ? "#f3f4f6" : "#111827",
-                        }}
-                      />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <ResponsiveContainer width="100%" height={300}>
-                    <BarChart
-                      data={chartData}
-                      margin={{ top: 20, right: 30, left: 0, bottom: 60 }}
+            {/* Pie/Bar Chart Section */}
+            {stocks.length > 0 && (
+              <div className="mb-12 p-6 border border-border rounded-lg bg-card">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-xl font-semibold">Asset Allocation</h2>
+                  <div className="flex gap-2">
+                    <Button
+                      variant={chartType === "pie" ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => handleChartTypeChange("pie")}
+                      className="flex items-center gap-2"
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke={isDarkTheme ? "#374151" : "#e5e7eb"} />
-                      <XAxis
-                        dataKey="name"
-                        angle={-45}
-                        textAnchor="end"
-                        height={80}
-                        tick={{ fill: isDarkTheme ? "#9ca3af" : "#6b7280" }}
-                      />
-                      <YAxis
-                        tick={{ fill: isDarkTheme ? "#9ca3af" : "#6b7280" }}
-                        label={{ value: "Portfolio Value ($)", angle: -90, position: "insideLeft" }}
-                      />
-                      <Tooltip
-                        formatter={(value) => `$${(value as number).toFixed(2)}`}
-                        contentStyle={{
-                          backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
-                          border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
-                          borderRadius: "0.375rem",
-                          color: isDarkTheme ? "#f3f4f6" : "#111827",
-                        }}
-                      />
-                      <Bar dataKey="value" fill="#3b82f6" radius={[8, 8, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+                      <PieChartIcon className="h-4 w-4" />
+                      Pie Chart
+                    </Button>
+                    <Button
+                      variant={chartType === "bar" ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => handleChartTypeChange("bar")}
+                      className="flex items-center gap-2"
+                    >
+                      <BarChart3 className="h-4 w-4" />
+                      Bar Chart
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex flex-col lg:flex-row items-center justify-center gap-8">
+                  <div className="w-full lg:w-1/2">
+                    {chartType === "pie" ? (
+                      <ResponsiveContainer width="100%" height={300}>
+                        <PieChart>
+                          <Pie
+                            data={chartData}
+                            cx="50%"
+                            cy="50%"
+                            labelLine={false}
+                            label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                            outerRadius={100}
+                            fill="#8884d8"
+                            dataKey="value"
+                          >
+                            {chartData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            formatter={(value) => `$${(value as number).toFixed(2)}`}
+                            contentStyle={{
+                              backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
+                              border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
+                              borderRadius: "0.375rem",
+                              color: isDarkTheme ? "#f3f4f6" : "#111827",
+                            }}
+                          />
+                          <Legend />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <ResponsiveContainer width="100%" height={300}>
+                        <BarChart
+                          data={chartData}
+                          margin={{ top: 20, right: 30, left: 0, bottom: 60 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" stroke={isDarkTheme ? "#374151" : "#e5e7eb"} />
+                          <XAxis
+                            dataKey="name"
+                            angle={-45}
+                            textAnchor="end"
+                            height={80}
+                            tick={{ fill: isDarkTheme ? "#9ca3af" : "#6b7280" }}
+                          />
+                          <YAxis
+                            tick={{ fill: isDarkTheme ? "#9ca3af" : "#6b7280" }}
+                            label={{ value: "Portfolio Value ($)", angle: -90, position: "insideLeft" }}
+                          />
+                          <Tooltip
+                            formatter={(value) => `$${(value as number).toFixed(2)}`}
+                            contentStyle={{
+                              backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
+                              border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
+                              borderRadius: "0.375rem",
+                              color: isDarkTheme ? "#f3f4f6" : "#111827",
+                            }}
+                          />
+                          <Bar dataKey="value" fill="#3b82f6" radius={[8, 8, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </div>
+
+                  <div className="w-full lg:w-1/2 space-y-4">
+                    <div className="space-y-2">
+                      <h3 className="font-semibold text-lg">Portfolio Summary</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Total Portfolio Value: <span className="font-bold text-foreground">${getTotalPortfolioValue().toFixed(2)}</span>
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      <h4 className="font-medium">Holdings:</h4>
+                      <div className="space-y-1">
+                        {stocks.map((stock, index) => {
+                          const value = calculatePortfolioValue(stock);
+                          const percentage = (value / getTotalPortfolioValue()) * 100;
+                          return (
+                            <div key={index} className="flex justify-between text-sm">
+                              <span className="flex items-center gap-2">
+                                <div
+                                  className="w-3 h-3 rounded-full"
+                                  style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                                ></div>
+                                {stock.symbol}
+                              </span>
+                              <span className="text-muted-foreground">{percentage.toFixed(1)}%</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* News Feed Section */}
+            {(stocks.length > 0 || watchlist.length > 0) && news.length > 0 && (
+              <div className="mb-12 p-6 border border-border rounded-lg bg-card">
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center gap-2">
+                    <Newspaper className="h-5 w-5" />
+                    <h2 className="text-xl font-semibold">Financial News</h2>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-muted-foreground">
+                      Last updated: {formatRefreshTime(lastRefreshTime)}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => refreshNews()}
+                      disabled={isRefreshing}
+                      className="flex items-center gap-2"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
+                      {isRefreshing ? "Refreshing..." : "Refresh"}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {news.slice(0, 5).map((article) => (
+                    <div
+                      key={article.id}
+                      className={`border-b border-border pb-4 last:border-b-0 last:pb-0 hover:bg-muted/50 p-3 rounded transition-colors ${
+                        article.isMajor ? "border-l-4 border-l-orange-500" : ""
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-2">
+                            <span className="inline-block px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-100 text-xs font-semibold rounded">
+                              {article.symbol}
+                            </span>
+                            {article.isMajor && (
+                              <span className="inline-block px-2 py-1 bg-orange-100 dark:bg-orange-900 text-orange-800 dark:text-orange-100 text-xs font-semibold rounded">
+                                Major News
+                              </span>
+                            )}
+                            <span className="text-xs text-muted-foreground">{formatDate(article.publishedAt)}</span>
+                          </div>
+                          <h3 className="font-semibold text-sm mb-1 line-clamp-2">{article.title}</h3>
+                          <p className="text-sm text-muted-foreground line-clamp-2">{article.description}</p>
+                          <p className="text-xs text-muted-foreground mt-2">{article.source}</p>
+                        </div>
+                        <a
+                          href={article.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-shrink-0 mt-1"
+                        >
+                          <ExternalLink className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Stock List */}
+            <div>
+              <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
+                <h2 className="text-xl font-semibold">Stock List</h2>
+                {stocks.length > 0 && (
+                  <div className="flex gap-2 flex-wrap">
+                    <SortButton field="symbol" label="Symbol" />
+                    <SortButton field="quantity" label="Quantity" />
+                    <SortButton field="profitLoss" label="Profit/Loss" />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={exportToCSV}
+                      className="flex items-center gap-2"
+                    >
+                      <Download className="h-4 w-4" />
+                      Export CSV
+                    </Button>
+                  </div>
                 )}
               </div>
 
-              <div className="w-full lg:w-1/2 space-y-4">
-                <div className="space-y-2">
-                  <h3 className="font-semibold text-lg">Portfolio Summary</h3>
-                  <p className="text-sm text-muted-foreground">
-                    Total Portfolio Value: <span className="font-bold text-foreground">${getTotalPortfolioValue().toFixed(2)}</span>
-                  </p>
-                </div>
-                <div className="space-y-2">
-                  <h4 className="font-medium">Holdings:</h4>
-                  <div className="space-y-1">
-                    {stocks.map((stock, index) => {
-                      const value = calculatePortfolioValue(stock);
-                      const percentage = (value / getTotalPortfolioValue()) * 100;
-                      return (
-                        <div key={index} className="flex justify-between text-sm">
-                          <span className="flex items-center gap-2">
-                            <div
-                              className="w-3 h-3 rounded-full"
-                              style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                            ></div>
-                            {stock.symbol}
-                          </span>
-                          <span className="text-muted-foreground">{percentage.toFixed(1)}%</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* News Feed Section */}
-        {stocks.length > 0 && news.length > 0 && (
-          <div className="mb-12 p-6 border border-border rounded-lg bg-card">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-2">
-                <Newspaper className="h-5 w-5" />
-                <h2 className="text-xl font-semibold">Financial News</h2>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-xs text-muted-foreground">
-                  Last updated: {formatRefreshTime(lastRefreshTime)}
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => refreshNews()}
-                  disabled={isRefreshing}
-                  className="flex items-center gap-2"
-                >
-                  <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
-                  {isRefreshing ? "Refreshing..." : "Refresh"}
-                </Button>
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {news.slice(0, 5).map((article) => (
-                <div
-                  key={article.id}
-                  className={`border-b border-border pb-4 last:border-b-0 last:pb-0 hover:bg-muted/50 p-3 rounded transition-colors ${
-                    article.isMajor ? "border-l-4 border-l-orange-500" : ""
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="inline-block px-2 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-100 text-xs font-semibold rounded">
-                          {article.symbol}
-                        </span>
-                        {article.isMajor && (
-                          <span className="inline-block px-2 py-1 bg-orange-100 dark:bg-orange-900 text-orange-800 dark:text-orange-100 text-xs font-semibold rounded">
-                            Major News
-                          </span>
-                        )}
-                        <span className="text-xs text-muted-foreground">{formatDate(article.publishedAt)}</span>
-                      </div>
-                      <h3 className="font-semibold text-sm mb-1 line-clamp-2">{article.title}</h3>
-                      <p className="text-sm text-muted-foreground line-clamp-2">{article.description}</p>
-                      <p className="text-xs text-muted-foreground mt-2">{article.source}</p>
-                    </div>
-                    <a
-                      href={article.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-shrink-0 mt-1"
+              {/* Search Bar */}
+              {stocks.length > 0 && (
+                <div className="mb-6 relative">
+                  <Input
+                    type="text"
+                    placeholder="Search by stock symbol (e.g., AAPL, GOOGL)..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full pr-10"
+                  />
+                  {searchQuery && (
+                    <button
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      <ExternalLink className="h-4 w-4 text-muted-foreground hover:text-foreground transition-colors" />
-                    </a>
-                  </div>
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+              )}
 
-        {/* Stock List */}
-        <div>
-          <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
-            <h2 className="text-xl font-semibold">Stock List</h2>
-            {stocks.length > 0 && (
-              <div className="flex gap-2 flex-wrap">
-                <SortButton field="symbol" label="Symbol" />
-                <SortButton field="quantity" label="Quantity" />
-                <SortButton field="profitLoss" label="Profit/Loss" />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={exportToCSV}
-                  className="flex items-center gap-2"
-                >
-                  <Download className="h-4 w-4" />
-                  Export CSV
-                </Button>
-              </div>
-            )}
-          </div>
+              {stocks.length === 0 ? (
+                <p className="text-muted-foreground">No stocks added</p>
+              ) : getFilteredAndSortedStocks().length === 0 ? (
+                <p className="text-muted-foreground">
+                  No stocks found matching "{searchQuery}"
+                </p>
+              ) : (
+                <div className="space-y-6">
+                  {getFilteredAndSortedStocks().map((stock, index) => {
+                    const profitLoss = calculateProfitLoss(stock);
+                    const isProfit = profitLoss >= 0;
+                    const alert = priceAlerts.find((a) => a.symbol === stock.symbol);
+                    const isAlertExpanded = expandedAlerts.has(stock.symbol);
 
-          {/* Search Bar */}
-          {stocks.length > 0 && (
-            <div className="mb-6 relative">
-              <Input
-                type="text"
-                placeholder="Search by stock symbol (e.g., AAPL, GOOGL)..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pr-10"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+                    return (
+                      <div
+                        key={index}
+                        className="border-t border-border pt-4 first:border-t-0 first:pt-0"
+                      >
+                        <div className="space-y-1 text-sm mb-4">
+                          <p>
+                            <span className="font-medium">Symbol:</span> {stock.symbol}
+                          </p>
+                          <p>
+                            <span className="font-medium">Quantity:</span> {stock.quantity}
+                          </p>
+                          <p>
+                            <span className="font-medium">Purchase Price:</span>{" "}
+                            {stock.purchasePrice.toFixed(2)}
+                          </p>
+                          <p>
+                            <span className="font-medium">Current Price:</span>{" "}
+                            {stock.currentPrice.toFixed(2)}
+                          </p>
+                          <p
+                            className={
+                              isProfit ? "text-green-600 dark:text-green-500" : "text-red-600 dark:text-red-500"
+                            }
+                          >
+                            <span className="font-medium">Profit/Loss:</span>{" "}
+                            {profitLoss.toFixed(2)}
+                          </p>
+                        </div>
+
+                        {/* Price Alert Section */}
+                        <div className="bg-muted/50 p-4 rounded-lg">
+                          <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center gap-2">
+                              <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                              <span className="text-sm font-medium">Price Alert</span>
+                            </div>
+                            <div className="flex gap-2">
+                              {alert && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRemovePriceAlert(stock.symbol)}
+                                  className="text-red-600 hover:text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const updated = new Set(expandedAlerts);
+                                  if (updated.has(stock.symbol)) {
+                                    updated.delete(stock.symbol);
+                                  } else {
+                                    updated.add(stock.symbol);
+                                  }
+                                  setExpandedAlerts(updated);
+                                }}
+                              >
+                                {isAlertExpanded ? "Hide" : "Set Alert"}
+                              </Button>
+                            </div>
+                          </div>
+
+                          {alert && (
+                            <div className="mb-3 p-2 bg-green-100 dark:bg-green-900/20 rounded text-sm">
+                              <p className="text-green-800 dark:text-green-200">
+                                Alert set: {alert.upperTarget && `Upper: $${alert.upperTarget.toFixed(2)}`}
+                                {alert.upperTarget && alert.lowerTarget && " | "}
+                                {alert.lowerTarget && `Lower: $${alert.lowerTarget.toFixed(2)}`}
+                              </p>
+                            </div>
+                          )}
+
+                          {isAlertExpanded && (
+                            <div className="space-y-3">
+                              <div>
+                                <label className="block text-xs text-muted-foreground mb-1">
+                                  Upper Target Price (optional)
+                                </label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="e.g., 200.00"
+                                  value={alertUpperTarget[stock.symbol] || ""}
+                                  onChange={(e) =>
+                                    setAlertUpperTarget({
+                                      ...alertUpperTarget,
+                                      [stock.symbol]: e.target.value,
+                                    })
+                                  }
+                                  className="w-full"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs text-muted-foreground mb-1">
+                                  Lower Target Price (optional)
+                                </label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="e.g., 150.00"
+                                  value={alertLowerTarget[stock.symbol] || ""}
+                                  onChange={(e) =>
+                                    setAlertLowerTarget({
+                                      ...alertLowerTarget,
+                                      [stock.symbol]: e.target.value,
+                                    })
+                                  }
+                                  className="w-full"
+                                />
+                              </div>
+                              <Button
+                                size="sm"
+                                onClick={() => handleSetPriceAlert(stock.symbol)}
+                                className="w-full"
+                              >
+                                Set Price Alert
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          )}
+          </>
+        )}
 
-          {stocks.length === 0 ? (
-            <p className="text-muted-foreground">No stocks added</p>
-          ) : getFilteredAndSortedStocks().length === 0 ? (
-            <p className="text-muted-foreground">
-              No stocks found matching "{searchQuery}"
-            </p>
-          ) : (
-            <div className="space-y-6">
-              {getFilteredAndSortedStocks().map((stock, index) => {
-                const profitLoss = calculateProfitLoss(stock);
-                const isProfit = profitLoss >= 0;
-                const alert = priceAlerts.find((a) => a.symbol === stock.symbol);
-                const isAlertExpanded = expandedAlerts.has(stock.symbol);
+        {/* Watchlist Tab */}
+        {activeTab === "watchlist" && (
+          <>
+            {/* Add to Watchlist Form */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8 items-end">
+              <div className="flex-1">
+                <label className="block text-sm mb-2 text-muted-foreground">
+                  Stock Symbol
+                </label>
+                <Input
+                  type="text"
+                  placeholder="e.g., TSLA, MSFT"
+                  value={watchlistSymbol}
+                  onChange={(e) => setWatchlistSymbol(e.target.value)}
+                  className="w-full"
+                />
+              </div>
+              <Button onClick={handleAddToWatchlist} className="w-full sm:w-auto px-8">
+                Add to Watchlist
+              </Button>
+            </div>
 
-                return (
-                  <div
-                    key={index}
-                    className="border-t border-border pt-4 first:border-t-0 first:pt-0"
-                  >
-                    <div className="space-y-1 text-sm mb-4">
-                      <p>
-                        <span className="font-medium">Symbol:</span> {stock.symbol}
-                      </p>
-                      <p>
-                        <span className="font-medium">Quantity:</span> {stock.quantity}
-                      </p>
-                      <p>
-                        <span className="font-medium">Purchase Price:</span>{" "}
-                        {stock.purchasePrice.toFixed(2)}
-                      </p>
-                      <p>
-                        <span className="font-medium">Current Price:</span>{" "}
-                        {stock.currentPrice.toFixed(2)}
-                      </p>
-                      <p
-                        className={
-                          isProfit ? "text-green-600 dark:text-green-500" : "text-red-600 dark:text-red-500"
-                        }
+            {/* Watchlist Items */}
+            <div>
+              <h2 className="text-xl font-semibold mb-6">My Watchlist</h2>
+
+              {watchlist.length === 0 ? (
+                <p className="text-muted-foreground">No stocks in your watchlist</p>
+              ) : (
+                <div className="space-y-4">
+                  {watchlist.map((item, index) => {
+                    const { change, changePercent } = getPriceChange(item);
+                    const isUp = change >= 0;
+                    const alert = priceAlerts.find((a) => a.symbol === item.symbol);
+                    const isAlertExpanded = expandedAlerts.has(item.symbol);
+
+                    return (
+                      <div
+                        key={index}
+                        className="border border-border rounded-lg p-4 bg-card hover:bg-muted/50 transition-colors"
                       >
-                        <span className="font-medium">Profit/Loss:</span>{" "}
-                        {profitLoss.toFixed(2)}
-                      </p>
-                    </div>
-
-                    {/* Price Alert Section */}
-                    <div className="bg-muted/50 p-4 rounded-lg">
-                      <div className="flex items-center justify-between mb-3">
-                        <div className="flex items-center gap-2">
-                          <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                          <span className="text-sm font-medium">Price Alert</span>
-                        </div>
-                        <div className="flex gap-2">
-                          {alert && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleRemovePriceAlert(stock.symbol)}
-                              className="text-red-600 hover:text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
+                        <div className="flex items-start justify-between mb-4">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-2">
+                              <h3 className="text-lg font-semibold">{item.symbol}</h3>
+                              <div className="flex items-center gap-1">
+                                {isUp ? (
+                                  <TrendingUp className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                ) : (
+                                  <TrendingDown className="h-4 w-4 text-red-600 dark:text-red-400" />
+                                )}
+                                <span
+                                  className={
+                                    isUp
+                                      ? "text-green-600 dark:text-green-400 font-semibold"
+                                      : "text-red-600 dark:text-red-400 font-semibold"
+                                  }
+                                >
+                                  {isUp ? "+" : ""}{changePercent.toFixed(2)}%
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-2xl font-bold">${item.currentPrice.toFixed(2)}</p>
+                            <p className="text-sm text-muted-foreground">
+                              Added {new Date(item.addedDate).toLocaleDateString()}
+                            </p>
+                          </div>
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => {
-                              const updated = new Set(expandedAlerts);
-                              if (updated.has(stock.symbol)) {
-                                updated.delete(stock.symbol);
-                              } else {
-                                updated.add(stock.symbol);
-                              }
-                              setExpandedAlerts(updated);
-                            }}
+                            onClick={() => handleRemoveFromWatchlist(item.symbol)}
+                            className="text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
                           >
-                            {isAlertExpanded ? "Hide" : "Set Alert"}
+                            <Trash2 className="h-4 w-4" />
                           </Button>
+                        </div>
+
+                        {/* Price Alert Section for Watchlist */}
+                        <div className="bg-muted/50 p-4 rounded-lg">
+                          <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center gap-2">
+                              <AlertCircle className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                              <span className="text-sm font-medium">Price Alert</span>
+                            </div>
+                            <div className="flex gap-2">
+                              {alert && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRemovePriceAlert(item.symbol)}
+                                  className="text-red-600 hover:text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/20"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              )}
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  const updated = new Set(expandedAlerts);
+                                  if (updated.has(item.symbol)) {
+                                    updated.delete(item.symbol);
+                                  } else {
+                                    updated.add(item.symbol);
+                                  }
+                                  setExpandedAlerts(updated);
+                                }}
+                              >
+                                {isAlertExpanded ? "Hide" : "Set Alert"}
+                              </Button>
+                            </div>
+                          </div>
+
+                          {alert && (
+                            <div className="mb-3 p-2 bg-green-100 dark:bg-green-900/20 rounded text-sm">
+                              <p className="text-green-800 dark:text-green-200">
+                                Alert set: {alert.upperTarget && `Upper: $${alert.upperTarget.toFixed(2)}`}
+                                {alert.upperTarget && alert.lowerTarget && " | "}
+                                {alert.lowerTarget && `Lower: $${alert.lowerTarget.toFixed(2)}`}
+                              </p>
+                            </div>
+                          )}
+
+                          {isAlertExpanded && (
+                            <div className="space-y-3">
+                              <div>
+                                <label className="block text-xs text-muted-foreground mb-1">
+                                  Upper Target Price (optional)
+                                </label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="e.g., 200.00"
+                                  value={alertUpperTarget[item.symbol] || ""}
+                                  onChange={(e) =>
+                                    setAlertUpperTarget({
+                                      ...alertUpperTarget,
+                                      [item.symbol]: e.target.value,
+                                    })
+                                  }
+                                  className="w-full"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs text-muted-foreground mb-1">
+                                  Lower Target Price (optional)
+                                </label>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="e.g., 150.00"
+                                  value={alertLowerTarget[item.symbol] || ""}
+                                  onChange={(e) =>
+                                    setAlertLowerTarget({
+                                      ...alertLowerTarget,
+                                      [item.symbol]: e.target.value,
+                                    })
+                                  }
+                                  className="w-full"
+                                />
+                              </div>
+                              <Button
+                                size="sm"
+                                onClick={() => handleSetPriceAlert(item.symbol)}
+                                className="w-full"
+                              >
+                                Set Price Alert
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       </div>
-
-                      {alert && (
-                        <div className="mb-3 p-2 bg-green-100 dark:bg-green-900/20 rounded text-sm">
-                          <p className="text-green-800 dark:text-green-200">
-                            Alert set: {alert.upperTarget && `Upper: $${alert.upperTarget.toFixed(2)}`}
-                            {alert.upperTarget && alert.lowerTarget && " | "}
-                            {alert.lowerTarget && `Lower: $${alert.lowerTarget.toFixed(2)}`}
-                          </p>
-                        </div>
-                      )}
-
-                      {isAlertExpanded && (
-                        <div className="space-y-3">
-                          <div>
-                            <label className="block text-xs text-muted-foreground mb-1">
-                              Upper Target Price (optional)
-                            </label>
-                            <Input
-                              type="number"
-                              step="0.01"
-                              placeholder="e.g., 200.00"
-                              value={alertUpperTarget[stock.symbol] || ""}
-                              onChange={(e) =>
-                                setAlertUpperTarget({
-                                  ...alertUpperTarget,
-                                  [stock.symbol]: e.target.value,
-                                })
-                              }
-                              className="w-full"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-xs text-muted-foreground mb-1">
-                              Lower Target Price (optional)
-                            </label>
-                            <Input
-                              type="number"
-                              step="0.01"
-                              placeholder="e.g., 150.00"
-                              value={alertLowerTarget[stock.symbol] || ""}
-                              onChange={(e) =>
-                                setAlertLowerTarget({
-                                  ...alertLowerTarget,
-                                  [stock.symbol]: e.target.value,
-                                })
-                              }
-                              className="w-full"
-                            />
-                          </div>
-                          <Button
-                            size="sm"
-                            onClick={() => handleSetPriceAlert(stock.symbol)}
-                            className="w-full"
-                          >
-                            Set Price Alert
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </>
+        )}
       </div>
     </div>
   );
