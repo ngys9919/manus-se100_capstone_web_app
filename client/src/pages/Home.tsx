@@ -1,9 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X, Download } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 
 interface Stock {
   symbol: string;
@@ -19,8 +19,9 @@ interface ChartData {
 
 type SortField = "symbol" | "quantity" | "profitLoss" | null;
 type SortOrder = "asc" | "desc";
+type ChartType = "pie" | "bar";
 
-// Color palette for pie chart
+// Color palette for charts
 const COLORS = [
   "#3b82f6", // blue
   "#ef4444", // red
@@ -43,6 +44,7 @@ export default function Home() {
   const [sortField, setSortField] = useState<SortField>(null);
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
   const [searchQuery, setSearchQuery] = useState("");
+  const [chartType, setChartType] = useState<ChartType>("pie");
 
   // Load stocks from localStorage on mount
   useEffect(() => {
@@ -53,6 +55,12 @@ export default function Home() {
       } catch (e) {
         console.error("Error loading stocks:", e);
       }
+    }
+
+    // Load chart preference from localStorage
+    const savedChartType = localStorage.getItem("chartType") as ChartType | null;
+    if (savedChartType) {
+      setChartType(savedChartType);
     }
   }, []);
 
@@ -109,6 +117,11 @@ export default function Home() {
       setSortField(field);
       setSortOrder("asc");
     }
+  };
+
+  const handleChartTypeChange = (type: ChartType) => {
+    setChartType(type);
+    localStorage.setItem("chartType", type);
   };
 
   const getSortedStocks = () => {
@@ -307,41 +320,97 @@ export default function Home() {
           </Button>
         </div>
 
-        {/* Pie Chart Section */}
+        {/* Pie/Bar Chart Section */}
         {stocks.length > 0 && (
           <div className="mb-12 p-6 border border-border rounded-lg bg-card">
-            <h2 className="text-xl font-semibold mb-6">Asset Allocation</h2>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold">Asset Allocation</h2>
+              <div className="flex gap-2">
+                <Button
+                  variant={chartType === "pie" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleChartTypeChange("pie")}
+                  className="flex items-center gap-2"
+                >
+                  <PieChartIcon className="h-4 w-4" />
+                  Pie Chart
+                </Button>
+                <Button
+                  variant={chartType === "bar" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => handleChartTypeChange("bar")}
+                  className="flex items-center gap-2"
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  Bar Chart
+                </Button>
+              </div>
+            </div>
+
             <div className="flex flex-col lg:flex-row items-center justify-center gap-8">
               <div className="w-full lg:w-1/2">
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
+                {chartType === "pie" ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <PieChart>
+                      <Pie
+                        data={chartData}
+                        cx="50%"
+                        cy="50%"
+                        labelLine={false}
+                        label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        outerRadius={100}
+                        fill="#8884d8"
+                        dataKey="value"
+                      >
+                        {chartData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(value) => `$${(value as number).toFixed(2)}`}
+                        contentStyle={{
+                          backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
+                          border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
+                          borderRadius: "0.375rem",
+                          color: isDarkTheme ? "#f3f4f6" : "#111827",
+                        }}
+                      />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart
                       data={chartData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                      outerRadius={100}
-                      fill="#8884d8"
-                      dataKey="value"
+                      margin={{ top: 20, right: 30, left: 0, bottom: 60 }}
                     >
-                      {chartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      formatter={(value) => `$${(value as number).toFixed(2)}`}
-                      contentStyle={{
-                        backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
-                        border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
-                        borderRadius: "0.375rem",
-                        color: isDarkTheme ? "#f3f4f6" : "#111827",
-                      }}
-                    />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
+                      <CartesianGrid strokeDasharray="3 3" stroke={isDarkTheme ? "#374151" : "#e5e7eb"} />
+                      <XAxis
+                        dataKey="name"
+                        angle={-45}
+                        textAnchor="end"
+                        height={80}
+                        tick={{ fill: isDarkTheme ? "#9ca3af" : "#6b7280" }}
+                      />
+                      <YAxis
+                        tick={{ fill: isDarkTheme ? "#9ca3af" : "#6b7280" }}
+                        label={{ value: "Portfolio Value ($)", angle: -90, position: "insideLeft" }}
+                      />
+                      <Tooltip
+                        formatter={(value) => `$${(value as number).toFixed(2)}`}
+                        contentStyle={{
+                          backgroundColor: isDarkTheme ? "#1f2937" : "#ffffff",
+                          border: `1px solid ${isDarkTheme ? "#374151" : "#e5e7eb"}`,
+                          borderRadius: "0.375rem",
+                          color: isDarkTheme ? "#f3f4f6" : "#111827",
+                        }}
+                      />
+                      <Bar dataKey="value" fill="#3b82f6" radius={[8, 8, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </div>
+
               <div className="w-full lg:w-1/2 space-y-4">
                 <div className="space-y-2">
                   <h3 className="font-semibold text-lg">Portfolio Summary</h3>

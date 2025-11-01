@@ -50,3 +50,10 @@
 - [x] Add legend to the pie chart
 - [x] Style chart to match light/dark theme
 - [x] Test pie chart functionality
+
+## Chart Type Toggle Feature
+
+- [x] Add toggle buttons to switch between pie and bar chart
+- [x] Implement bar chart visualization for asset allocation
+- [x] Persist chart preference in localStorage
+- [x] Test chart toggle functionality
