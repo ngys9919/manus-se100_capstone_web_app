@@ -118,3 +118,20 @@
 - [x] Store notes in localStorage
 - [x] Support multi-line notes with text wrapping
 - [x] Test notes functionality
+
+## News Feed Categorization Feature
+
+- [x] Add filter buttons for news categorization (All, Stock-Specific, Sector, Market-Wide)
+- [x] Implement logic to categorize news articles
+- [x] Display category badges on news articles
+- [x] Filter news feed by selected category
+- [x] Persist category preference in localStorage
+- [x] Test news categorization functionality
+
+## Sentiment Analysis Feature
+
+- [x] Implement sentiment analysis for news articles (positive, negative, neutral)
+- [x] Add sentiment badges/indicators to news articles
+- [x] Color code articles by sentiment (green for positive, red for negative, gray for neutral)
+- [x] Display sentiment icons alongside article titles
+- [x] Test sentiment analysis functionality
