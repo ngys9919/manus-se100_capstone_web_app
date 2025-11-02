@@ -127,3 +127,11 @@
 - [x] Filter news feed by selected category
 - [x] Persist category preference in localStorage
 - [x] Test news categorization functionality
+
+## Sentiment Analysis Feature
+
+- [x] Implement sentiment analysis for news articles (positive, negative, neutral)
+- [x] Add sentiment badges/indicators to news articles
+- [x] Color code articles by sentiment (green for positive, red for negative, gray for neutral)
+- [x] Display sentiment icons alongside article titles
+- [x] Test sentiment analysis functionality
