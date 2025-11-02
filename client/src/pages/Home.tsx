@@ -41,7 +41,6 @@ interface NewsArticle {
   symbol: string;
   isMajor?: boolean;
   category: "stock" | "sector" | "market";
-  sentiment: "positive" | "negative" | "neutral";
 }
 
 type SortField = "symbol" | "quantity" | "profitLoss" | null;
@@ -49,7 +48,6 @@ type SortOrder = "asc" | "desc";
 type ChartType = "pie" | "bar";
 type TabType = "portfolio" | "watchlist";
 type NewsCategory = "all" | "stock" | "sector" | "market";
-type NewsSentiment = "positive" | "negative" | "neutral";
 
 // Color palette for charts
 const COLORS = [
@@ -83,63 +81,6 @@ const MAJOR_NEWS_KEYWORDS = [
   "split",
 ];
 
-// Sentiment analysis keywords
-const POSITIVE_KEYWORDS = [
-  "strong",
-  "growth",
-  "positive",
-  "gains",
-  "surge",
-  "rally",
-  "upgrade",
-  "record",
-  "beat",
-  "outperform",
-  "partnership",
-  "acquisition",
-  "breakthrough",
-  "confidence",
-  "innovative",
-  "milestone",
-];
-
-const NEGATIVE_KEYWORDS = [
-  "decline",
-  "loss",
-  "downgrade",
-  "bankruptcy",
-  "scandal",
-  "lawsuit",
-  "challenge",
-  "risk",
-  "weak",
-  "fall",
-  "drop",
-  "regulatory",
-  "concern",
-  "negative",
-  "impact",
-];
-
-// Sentiment analysis function
-const analyzeSentiment = (title: string, description: string): NewsSentiment => {
-  const text = (title + " " + description).toLowerCase();
-  let positiveScore = 0;
-  let negativeScore = 0;
-
-  POSITIVE_KEYWORDS.forEach((keyword) => {
-    if (text.includes(keyword)) positiveScore++;
-  });
-
-  NEGATIVE_KEYWORDS.forEach((keyword) => {
-    if (text.includes(keyword)) negativeScore++;
-  });
-
-  if (positiveScore > negativeScore) return "positive";
-  if (negativeScore > positiveScore) return "negative";
-  return "neutral";
-};
-
 // Mock financial news data - in production, this would come from a real API
 const generateMockNews = (symbols: string[]): NewsArticle[] => {
   const newsTemplates = [
@@ -149,7 +90,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       source: "Financial Times",
       isMajor: true,
       category: "stock" as const,
-      sentiment: "positive" as const,
     },
     {
       title: "{symbol} stock rises on new product launch",
@@ -157,7 +97,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       source: "Bloomberg",
       isMajor: false,
       category: "stock" as const,
-      sentiment: "positive" as const,
     },
     {
       title: "Analyst upgrades {symbol} to buy rating",
@@ -165,7 +104,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       source: "Reuters",
       isMajor: true,
       category: "stock" as const,
-      sentiment: "positive" as const,
     },
     {
       title: "Tech sector rallies on positive economic data",
@@ -173,7 +111,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       source: "CNBC",
       isMajor: false,
       category: "sector" as const,
-      sentiment: "positive" as const,
     },
     {
       title: "Market hits new all-time high",
@@ -181,7 +118,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       source: "MarketWatch",
       isMajor: true,
       category: "market" as const,
-      sentiment: "positive" as const,
     },
     {
       title: "Federal Reserve signals interest rate decision",
@@ -189,7 +125,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       source: "Wall Street Journal",
       isMajor: true,
       category: "market" as const,
-      sentiment: "neutral" as const,
     },
     {
       title: "{symbol} partners with industry leader",
@@ -197,7 +132,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       source: "Yahoo Finance",
       isMajor: true,
       category: "stock" as const,
-      sentiment: "positive" as const,
     },
     {
       title: "Energy sector faces regulatory challenges",
@@ -205,7 +139,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       source: "Financial Times",
       isMajor: false,
       category: "sector" as const,
-      sentiment: "negative" as const,
     },
   ];
 
@@ -233,7 +166,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
         symbol: template.category === "stock" ? symbol : "MARKET",
         isMajor: template.isMajor,
         category: template.category,
-        sentiment: template.sentiment,
       });
     }
   }
@@ -250,7 +182,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       symbol: "MARKET",
       isMajor: true,
       category: "market",
-      sentiment: "positive",
     },
     {
       id: `sector-1-${Date.now()}`,
@@ -262,7 +193,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       symbol: "TECH",
       isMajor: false,
       category: "sector",
-      sentiment: "positive",
     },
   ];
 
@@ -755,16 +685,13 @@ export default function Home() {
 
                 <div className="space-y-4">
                   {filteredNews.slice(0, 5).map((article) => (
-                    <div key={article.id} className={`p-4 rounded-lg border-l-4 ${article.sentiment === "positive" ? (theme === "dark" ? "border-green-500 bg-green-900 bg-opacity-20" : "border-green-500 bg-green-50") : article.sentiment === "negative" ? (theme === "dark" ? "border-red-500 bg-red-900 bg-opacity-20" : "border-red-500 bg-red-50") : theme === "dark" ? "border-gray-600 bg-gray-700" : "border-gray-300 bg-gray-50"}`}>
+                    <div key={article.id} className={`p-4 rounded-lg border-l-4 ${article.isMajor ? (theme === "dark" ? "border-orange-500 bg-gray-700" : "border-orange-500 bg-orange-50") : theme === "dark" ? "border-gray-600 bg-gray-700" : "border-gray-300 bg-gray-50"}`}>
                       <div className="flex justify-between items-start mb-2">
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
                           <span className="font-bold text-blue-600">{article.symbol}</span>
                           {article.isMajor && <span className="bg-orange-500 text-white text-xs px-2 py-1 rounded">Major News</span>}
                           <span className={`text-xs px-2 py-1 rounded ${article.category === "stock" ? "bg-blue-200 text-blue-800" : article.category === "sector" ? "bg-purple-200 text-purple-800" : "bg-green-200 text-green-800"}`}>
                             {article.category === "stock" ? "Stock" : article.category === "sector" ? "Sector" : "Market"}
-                          </span>
-                          <span className={`text-xs px-2 py-1 rounded font-semibold ${article.sentiment === "positive" ? "bg-green-200 text-green-800" : article.sentiment === "negative" ? "bg-red-200 text-red-800" : "bg-gray-200 text-gray-800"}`}>
-                            {article.sentiment === "positive" ? "Positive" : article.sentiment === "negative" ? "Negative" : "Neutral"}
                           </span>
                         </div>
                         <span className="text-sm text-gray-500">{getTimeAgo(new Date(article.publishedAt))}</span>
