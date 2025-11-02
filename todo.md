@@ -135,3 +135,10 @@
 - [x] Color code articles by sentiment (green for positive, red for negative, gray for neutral)
 - [x] Display sentiment icons alongside article titles
 - [x] Test sentiment analysis functionality
+
+## Remove Auto-Refresh Feature
+
+- [x] Remove 15-minute auto-refresh interval from news feed
+- [x] Keep manual refresh button functional
+- [x] Test that news feed still loads on page load
+- [x] Verify manual refresh button works correctly
