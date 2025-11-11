@@ -1,10 +1,12 @@
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2, Star, TrendingUp, TrendingDown, MessageSquare, Filter, LineChart as LineChartIcon, Activity } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2, Star, TrendingUp, TrendingDown, MessageSquare, Filter, LineChart as LineChartIcon, Activity, Target } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts";
 import { calculatePortfolioMetrics, generatePerformanceData, PortfolioMetrics, PerformanceData } from "@/lib/analytics";
 import AnalyticsDashboard from "@/components/AnalyticsDashboard";
+import { generateSP500Data, calculateBenchmarkMetrics, BenchmarkComparison as BenchmarkComparisonData, BenchmarkMetrics } from "@/lib/benchmarkComparison";
+import BenchmarkComparisonComponent from "@/components/BenchmarkComparisonChart";
 
 interface Stock {
   symbol: string;
@@ -49,7 +51,7 @@ interface NewsArticle {
 type SortField = "symbol" | "quantity" | "profitLoss" | null;
 type SortOrder = "asc" | "desc";
 type ChartType = "pie" | "bar";
-type TabType = "portfolio" | "watchlist" | "analytics";
+type TabType = "portfolio" | "watchlist" | "analytics" | "benchmark";
 type NewsCategory = "all" | "stock" | "sector" | "market";
 type NewsSentiment = "positive" | "negative" | "neutral";
 
@@ -348,6 +350,8 @@ export default function Home() {
   const [newsCategory, setNewsCategory] = useState<NewsCategory>("all");
   const [portfolioMetrics, setPortfolioMetrics] = useState<PortfolioMetrics | null>(null);
   const [performanceData, setPerformanceData] = useState<PerformanceData[]>([]);
+  const [benchmarkData, setBenchmarkData] = useState<BenchmarkComparisonData[]>([]);
+  const [benchmarkMetrics, setBenchmarkMetrics] = useState<BenchmarkMetrics | null>(null);
 
   // Load data from localStorage on mount
   useEffect(() => {
@@ -445,9 +449,16 @@ export default function Home() {
       const performance = generatePerformanceData(stocks);
       setPortfolioMetrics(metrics);
       setPerformanceData(performance);
+      
+      const benchmark = generateSP500Data(performance);
+      const benchmarkMetricsData = calculateBenchmarkMetrics(performance, metrics);
+      setBenchmarkData(benchmark);
+      setBenchmarkMetrics(benchmarkMetricsData);
     } else {
       setPortfolioMetrics(null);
       setPerformanceData([]);
+      setBenchmarkData([]);
+      setBenchmarkMetrics(null);
     }
   }, [stocks]);
 
@@ -670,6 +681,12 @@ export default function Home() {
             className={`px-4 py-3 font-semibold transition-colors ${activeTab === "analytics" ? (theme === "dark" ? "text-blue-400 border-b-2 border-blue-400" : "text-blue-600 border-b-2 border-blue-600") : theme === "dark" ? "text-gray-400 hover:text-gray-200" : "text-gray-600 hover:text-gray-900"}`}
           >
             Analytics
+          </button>
+          <button
+            onClick={() => setActiveTab("benchmark")}
+            className={`px-4 py-3 font-semibold transition-colors ${activeTab === "benchmark" ? (theme === "dark" ? "text-blue-400 border-b-2 border-blue-400" : "text-blue-600 border-b-2 border-blue-600") : theme === "dark" ? "text-gray-400 hover:text-gray-200" : "text-gray-600 hover:text-gray-900"}`}
+          >
+            Benchmark
           </button>
         </div>
       </div>
@@ -1148,6 +1165,25 @@ export default function Home() {
             ) : (
               <div className="text-center py-8">
                 <p className="text-gray-500">Loading analytics...</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Benchmark Tab */}
+        {activeTab === "benchmark" && (
+          <div>
+            {stocks.length === 0 ? (
+              <div className={`rounded-lg p-8 text-center ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}>
+                <Target size={48} className="mx-auto mb-4 text-gray-400" />
+                <h2 className="text-2xl font-bold mb-2">No Portfolio Data</h2>
+                <p className="text-gray-500">Add stocks to your portfolio to compare against the S&P 500 benchmark.</p>
+              </div>
+            ) : benchmarkMetrics ? (
+              <BenchmarkComparisonComponent benchmarkData={benchmarkData} benchmarkMetrics={benchmarkMetrics} />
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-gray-500">Loading benchmark data...</p>
               </div>
             )}
           </div>
