@@ -1,18 +1,37 @@
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
-import { TrendingUp, TrendingDown, Activity, AlertCircle } from "lucide-react";
+import { TrendingUp, TrendingDown, Activity, AlertCircle, Download } from "lucide-react";
 import { PortfolioMetrics, PerformanceData } from "@/lib/analytics";
+import { generateCompleteCSV, downloadCSV } from "@/lib/csvExport";
 
 interface AnalyticsDashboardProps {
   metrics: PortfolioMetrics;
   performanceData: PerformanceData[];
+  stocks?: Array<{ symbol: string; quantity: number; purchasePrice: number; currentPrice: number }>;
 }
 
-export default function AnalyticsDashboard({ metrics, performanceData }: AnalyticsDashboardProps) {
+export default function AnalyticsDashboard({ metrics, performanceData, stocks = [] }: AnalyticsDashboardProps) {
   const isPositive = metrics.totalGain >= 0;
   const isGoodSharpe = metrics.sharpeRatio > 0.5;
 
+  const handleExportCSV = () => {
+    const csvContent = generateCompleteCSV(metrics, stocks, performanceData);
+    const filename = `portfolio-analytics-${new Date().toISOString().split('T')[0]}.csv`;
+    downloadCSV(csvContent, filename);
+  };
+
   return (
     <div className="space-y-6">
+      {/* Export Button */}
+      <div className="flex justify-end mb-4">
+        <button
+          onClick={handleExportCSV}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-colors"
+        >
+          <Download size={18} />
+          Export to CSV
+        </button>
+      </div>
+
       {/* Key Metrics Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {/* YTD Return */}

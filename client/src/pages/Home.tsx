@@ -1144,7 +1144,7 @@ export default function Home() {
                 <p className="text-gray-500">Add stocks to your portfolio to view analytics and performance metrics.</p>
               </div>
             ) : portfolioMetrics ? (
-              <AnalyticsDashboard metrics={portfolioMetrics} performanceData={performanceData} />
+              <AnalyticsDashboard metrics={portfolioMetrics} performanceData={performanceData} stocks={stocks} />
             ) : (
               <div className="text-center py-8">
                 <p className="text-gray-500">Loading analytics...</p>
