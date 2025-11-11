@@ -29,7 +29,7 @@ const INDEX_DATA = {
     name: "Nasdaq-100",
     returns: [0.8, 0.6, -0.5, -0.2, 1.3, 1.0, 0.0, 0.5, 1.2, 0.7, 0.9],
     volatility: 1.5,
-    color: "#3b82f6",
+    color: "#f97316",
   },
   dowjones: {
     name: "Dow Jones",
