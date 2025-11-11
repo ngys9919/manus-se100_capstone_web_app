@@ -234,6 +234,9 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
     const template = stockNewsTemplates[randomIndex];
     const title = template.title.replace("{symbol}", symbol);
     const stableId = createStableId(`${symbol}-${title}-${template.source}`);
+    // Generate stable timestamp based on article content
+    const daysAgo = Math.abs(parseInt(stableId, 36)) % 7;
+    const publishedAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
 
     articles.push({
       id: stableId,
@@ -241,7 +244,7 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       description: template.description,
       url: `https://example.com/news/${symbol}`,
       source: template.source,
-      publishedAt: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
+      publishedAt,
       symbol: symbol,
       isMajor: template.isMajor,
       category: "stock",
@@ -259,6 +262,9 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
 
     const template = sectorNewsTemplates[randomIndex];
     const stableId = createStableId(`sector-${template.title}-${template.source}`);
+    // Generate stable timestamp based on article content
+    const daysAgo = (Math.abs(parseInt(stableId, 36)) + i) % 7;
+    const publishedAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
 
     articles.push({
       id: stableId,
@@ -266,7 +272,7 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       description: template.description,
       url: `https://example.com/news/sector`,
       source: template.source,
-      publishedAt: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
+      publishedAt,
       symbol: "MARKET",
       isMajor: template.isMajor,
       category: "sector",
@@ -284,6 +290,9 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
 
     const template = marketNewsTemplates[randomIndex];
     const stableId = createStableId(`market-${template.title}-${template.source}`);
+    // Generate stable timestamp based on article content
+    const daysAgo = (Math.abs(parseInt(stableId, 36)) + i) % 7;
+    const publishedAt = new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString();
 
     articles.push({
       id: stableId,
@@ -291,7 +300,7 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       description: template.description,
       url: `https://example.com/news/market`,
       source: template.source,
-      publishedAt: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
+      publishedAt,
       symbol: "MARKET",
       isMajor: template.isMajor,
       category: "market",
