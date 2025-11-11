@@ -1,8 +1,10 @@
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2, Star, TrendingUp, TrendingDown, MessageSquare, Filter } from "lucide-react";
+import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2, Star, TrendingUp, TrendingDown, MessageSquare, Filter, LineChart as LineChartIcon, Activity } from "lucide-react";
 import { useEffect, useState } from "react";
-import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
+import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts";
+import { calculatePortfolioMetrics, generatePerformanceData, PortfolioMetrics, PerformanceData } from "@/lib/analytics";
+import AnalyticsDashboard from "@/components/AnalyticsDashboard";
 
 interface Stock {
   symbol: string;
@@ -47,9 +49,11 @@ interface NewsArticle {
 type SortField = "symbol" | "quantity" | "profitLoss" | null;
 type SortOrder = "asc" | "desc";
 type ChartType = "pie" | "bar";
-type TabType = "portfolio" | "watchlist";
+type TabType = "portfolio" | "watchlist" | "analytics";
 type NewsCategory = "all" | "stock" | "sector" | "market";
 type NewsSentiment = "positive" | "negative" | "neutral";
+
+
 
 // Color palette for charts
 const COLORS = [
@@ -342,6 +346,8 @@ export default function Home() {
   const [expandedNotes, setExpandedNotes] = useState<string | null>(null);
   const [expandedWatchlistNotes, setExpandedWatchlistNotes] = useState<string | null>(null);
   const [newsCategory, setNewsCategory] = useState<NewsCategory>("all");
+  const [portfolioMetrics, setPortfolioMetrics] = useState<PortfolioMetrics | null>(null);
+  const [performanceData, setPerformanceData] = useState<PerformanceData[]>([]);
 
   // Load data from localStorage on mount
   useEffect(() => {
@@ -431,6 +437,19 @@ export default function Home() {
       }
     });
   }, [newsArticles, notificationsEnabled]);
+
+  // Calculate portfolio metrics
+  useEffect(() => {
+    if (stocks.length > 0) {
+      const metrics = calculatePortfolioMetrics(stocks);
+      const performance = generatePerformanceData(stocks);
+      setPortfolioMetrics(metrics);
+      setPerformanceData(performance);
+    } else {
+      setPortfolioMetrics(null);
+      setPerformanceData([]);
+    }
+  }, [stocks]);
 
   const sendNotification = (title: string, body: string) => {
     if ("Notification" in window && Notification.permission === "granted") {
@@ -645,6 +664,12 @@ export default function Home() {
             className={`px-4 py-3 font-semibold transition-colors ${activeTab === "watchlist" ? (theme === "dark" ? "text-blue-400 border-b-2 border-blue-400" : "text-blue-600 border-b-2 border-blue-600") : theme === "dark" ? "text-gray-400 hover:text-gray-200" : "text-gray-600 hover:text-gray-900"}`}
           >
             Watchlist
+          </button>
+          <button
+            onClick={() => setActiveTab("analytics")}
+            className={`px-4 py-3 font-semibold transition-colors ${activeTab === "analytics" ? (theme === "dark" ? "text-blue-400 border-b-2 border-blue-400" : "text-blue-600 border-b-2 border-blue-600") : theme === "dark" ? "text-gray-400 hover:text-gray-200" : "text-gray-600 hover:text-gray-900"}`}
+          >
+            Analytics
           </button>
         </div>
       </div>
@@ -1107,6 +1132,25 @@ export default function Home() {
               )}
             </div>
           </>
+        )}
+
+        {/* Analytics Tab */}
+        {activeTab === "analytics" && (
+          <div>
+            {stocks.length === 0 ? (
+              <div className={`rounded-lg p-8 text-center ${theme === "dark" ? "bg-gray-800" : "bg-white"}`}>
+                <Activity size={48} className="mx-auto mb-4 text-gray-400" />
+                <h2 className="text-2xl font-bold mb-2">No Portfolio Data</h2>
+                <p className="text-gray-500">Add stocks to your portfolio to view analytics and performance metrics.</p>
+              </div>
+            ) : portfolioMetrics ? (
+              <AnalyticsDashboard metrics={portfolioMetrics} performanceData={performanceData} />
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-gray-500">Loading analytics...</p>
+              </div>
+            )}
+          </div>
         )}
       </main>
     </div>

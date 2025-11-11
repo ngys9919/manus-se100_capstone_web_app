@@ -1,0 +1,115 @@
+import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
+import { TrendingUp, TrendingDown, Activity, AlertCircle } from "lucide-react";
+import { PortfolioMetrics, PerformanceData } from "@/lib/analytics";
+
+interface AnalyticsDashboardProps {
+  metrics: PortfolioMetrics;
+  performanceData: PerformanceData[];
+}
+
+export default function AnalyticsDashboard({ metrics, performanceData }: AnalyticsDashboardProps) {
+  const isPositive = metrics.totalGain >= 0;
+  const isGoodSharpe = metrics.sharpeRatio > 0.5;
+
+  return (
+    <div className="space-y-6">
+      {/* Key Metrics Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {/* YTD Return */}
+        <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-border">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm text-muted-foreground">YTD Return</span>
+            <TrendingUp className="w-4 h-4 text-blue-500" />
+          </div>
+          <div className={`text-2xl font-bold ${metrics.ytdReturn >= 0 ? "text-green-600" : "text-red-600"}`}>
+            {metrics.ytdReturn.toFixed(2)}%
+          </div>
+        </div>
+
+        {/* Sharpe Ratio */}
+        <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-border">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm text-muted-foreground">Sharpe Ratio</span>
+            <Activity className="w-4 h-4 text-purple-500" />
+          </div>
+          <div className={`text-2xl font-bold ${isGoodSharpe ? "text-green-600" : "text-orange-600"}`}>
+            {metrics.sharpeRatio.toFixed(2)}
+          </div>
+          <p className="text-xs text-muted-foreground mt-1">Risk-adjusted return</p>
+        </div>
+
+        {/* Volatility */}
+        <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-border">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm text-muted-foreground">Volatility</span>
+            <AlertCircle className="w-4 h-4 text-amber-500" />
+          </div>
+          <div className="text-2xl font-bold text-amber-600">{metrics.volatility.toFixed(2)}%</div>
+          <p className="text-xs text-muted-foreground mt-1">Price variance</p>
+        </div>
+
+        {/* Max Drawdown */}
+        <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-border">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-sm text-muted-foreground">Max Drawdown</span>
+            <TrendingDown className="w-4 h-4 text-red-500" />
+          </div>
+          <div className="text-2xl font-bold text-red-600">{metrics.maxDrawdown.toFixed(2)}%</div>
+          <p className="text-xs text-muted-foreground mt-1">Largest decline</p>
+        </div>
+      </div>
+
+      {/* Performance Chart */}
+      <div className="bg-white dark:bg-slate-800 rounded-lg p-6 border border-border">
+        <h3 className="text-lg font-semibold mb-4">7-Day Performance</h3>
+        <div style={{ height: "300px" }}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={performanceData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+              <XAxis dataKey="date" stroke="#6b7280" />
+              <YAxis stroke="#6b7280" />
+              <Tooltip 
+                contentStyle={{ backgroundColor: "#1f2937", border: "1px solid #374151", borderRadius: "8px" }}
+                formatter={(value: number) => value.toFixed(2)}
+              />
+              <Legend />
+              <Line 
+                type="monotone" 
+                dataKey="return" 
+                stroke="#3b82f6" 
+                strokeWidth={2}
+                dot={{ fill: "#3b82f6", r: 4 }}
+                activeDot={{ r: 6 }}
+                name="Return %"
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* Summary Stats */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-border">
+          <p className="text-sm text-muted-foreground mb-1">Total Invested</p>
+          <p className="text-xl font-bold">${metrics.totalInvested.toFixed(2)}</p>
+        </div>
+        <div className="bg-white dark:bg-slate-800 rounded-lg p-4 border border-border">
+          <p className="text-sm text-muted-foreground mb-1">Current Value</p>
+          <p className="text-xl font-bold">${metrics.totalValue.toFixed(2)}</p>
+        </div>
+        <div className={`bg-white dark:bg-slate-800 rounded-lg p-4 border border-border`}>
+          <p className="text-sm text-muted-foreground mb-1">Total Gain/Loss</p>
+          <p className={`text-xl font-bold ${isPositive ? "text-green-600" : "text-red-600"}`}>
+            ${metrics.totalGain.toFixed(2)}
+          </p>
+        </div>
+        <div className={`bg-white dark:bg-slate-800 rounded-lg p-4 border border-border`}>
+          <p className="text-sm text-muted-foreground mb-1">Return %</p>
+          <p className={`text-xl font-bold ${isPositive ? "text-green-600" : "text-red-600"}`}>
+            {metrics.gainPercentage.toFixed(2)}%
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
