@@ -153,13 +153,12 @@ const createStableId = (content: string): string => {
 
 // Mock financial news data - in production, this would come from a real API
 const generateMockNews = (symbols: string[]): NewsArticle[] => {
-  const newsTemplates = [
+  const stockNewsTemplates = [
     {
       title: "{symbol} announces strong quarterly earnings",
       description: "The company reported better-than-expected earnings for the quarter, driving investor confidence.",
       source: "Financial Times",
       isMajor: true,
-      category: "stock" as const,
       sentiment: "positive" as const,
     },
     {
@@ -167,7 +166,6 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       description: "Investors respond positively to the announcement of innovative new products in the pipeline.",
       source: "Bloomberg",
       isMajor: false,
-      category: "stock" as const,
       sentiment: "positive" as const,
     },
     {
@@ -175,39 +173,23 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       description: "A major investment bank upgraded the stock, citing strong fundamentals and growth potential.",
       source: "Reuters",
       isMajor: true,
-      category: "stock" as const,
       sentiment: "positive" as const,
-    },
-    {
-      title: "Tech sector rallies on positive economic data",
-      description: "Technology stocks surge as new economic indicators suggest strong growth ahead.",
-      source: "CNBC",
-      isMajor: false,
-      category: "sector" as const,
-      sentiment: "positive" as const,
-    },
-    {
-      title: "Market hits new all-time high",
-      description: "Major indices reach record levels as investor sentiment remains strong.",
-      source: "MarketWatch",
-      isMajor: true,
-      category: "market" as const,
-      sentiment: "positive" as const,
-    },
-    {
-      title: "Federal Reserve signals interest rate decision",
-      description: "Central bank officials hint at potential policy changes in upcoming meetings.",
-      source: "Wall Street Journal",
-      isMajor: true,
-      category: "market" as const,
-      sentiment: "neutral" as const,
     },
     {
       title: "{symbol} partners with industry leader",
       description: "Strategic partnership announced to expand market reach and capabilities.",
       source: "Yahoo Finance",
       isMajor: true,
-      category: "stock" as const,
+      sentiment: "positive" as const,
+    },
+  ];
+
+  const sectorNewsTemplates = [
+    {
+      title: "Tech sector rallies on positive economic data",
+      description: "Technology stocks surge as new economic indicators suggest strong growth ahead.",
+      source: "CNBC",
+      isMajor: false,
       sentiment: "positive" as const,
     },
     {
@@ -215,70 +197,109 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       description: "New regulations could impact profitability of energy companies.",
       source: "Financial Times",
       isMajor: false,
-      category: "sector" as const,
       sentiment: "negative" as const,
     },
   ];
 
-  const articles: NewsArticle[] = [];
-  const usedIndices = new Set<number>();
-
-  for (const symbol of symbols) {
-    const randomCount = Math.floor(Math.random() * 3) + 1;
-    for (let i = 0; i < randomCount; i++) {
-      let randomIndex = Math.floor(Math.random() * newsTemplates.length);
-      while (usedIndices.has(randomIndex) && usedIndices.size < newsTemplates.length) {
-        randomIndex = Math.floor(Math.random() * newsTemplates.length);
-      }
-
-      const template = newsTemplates[randomIndex];
-      const title = template.title.replace("{symbol}", symbol);
-
-      const stableId = createStableId(`${symbol}-${title}-${template.source}`);
-      articles.push({
-        id: stableId,
-        title,
-        description: template.description,
-        url: `https://example.com/news/${symbol}`,
-        source: template.source,
-        publishedAt: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
-        symbol: template.category === "stock" ? symbol : "MARKET",
-        isMajor: template.isMajor,
-        category: template.category,
-        sentiment: template.sentiment,
-      });
-    }
-  }
-
-  // Add some market-wide news
-  const marketNews: NewsArticle[] = [
+  const marketNewsTemplates = [
     {
-      id: createStableId("Stock market reaches new milestone-Reuters"),
-      title: "Stock market reaches new milestone",
-      description: "Global markets show strong performance amid positive economic indicators.",
-      url: "https://example.com/news/market",
-      source: "Reuters",
-      publishedAt: new Date(Date.now() - Math.random() * 2 * 24 * 60 * 60 * 1000).toISOString(),
-      symbol: "MARKET",
+      title: "Market hits new all-time high",
+      description: "Major indices reach record levels as investor sentiment remains strong.",
+      source: "MarketWatch",
       isMajor: true,
-      category: "market",
-      sentiment: "positive",
+      sentiment: "positive" as const,
     },
     {
-      id: createStableId("Technology sector outperforms market-Bloomberg"),
-      title: "Technology sector outperforms market",
-      description: "Tech stocks lead market gains with strong earnings reports.",
-      url: "https://example.com/news/tech",
-      source: "Bloomberg",
-      publishedAt: new Date(Date.now() - Math.random() * 3 * 24 * 60 * 60 * 1000).toISOString(),
-      symbol: "TECH",
-      isMajor: false,
-      category: "sector",
-      sentiment: "positive",
+      title: "Federal Reserve signals interest rate decision",
+      description: "Central bank officials hint at potential policy changes in upcoming meetings.",
+      source: "Wall Street Journal",
+      isMajor: true,
+      sentiment: "neutral" as const,
     },
   ];
 
-  return [...articles, ...marketNews].sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+  const articles: NewsArticle[] = [];
+  const usedStockTemplates = new Set<number>();
+  const usedSectorTemplates = new Set<number>();
+  const usedMarketTemplates = new Set<number>();
+
+  // Generate stock-specific news (one per symbol)
+  for (const symbol of symbols) {
+    let randomIndex = Math.floor(Math.random() * stockNewsTemplates.length);
+    while (usedStockTemplates.has(randomIndex) && usedStockTemplates.size < stockNewsTemplates.length) {
+      randomIndex = Math.floor(Math.random() * stockNewsTemplates.length);
+    }
+    usedStockTemplates.add(randomIndex);
+
+    const template = stockNewsTemplates[randomIndex];
+    const title = template.title.replace("{symbol}", symbol);
+    const stableId = createStableId(`${symbol}-${title}-${template.source}`);
+
+    articles.push({
+      id: stableId,
+      title,
+      description: template.description,
+      url: `https://example.com/news/${symbol}`,
+      source: template.source,
+      publishedAt: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
+      symbol: symbol,
+      isMajor: template.isMajor,
+      category: "stock",
+      sentiment: template.sentiment,
+    });
+  }
+
+  // Add sector news
+  for (let i = 0; i < 2 && i < sectorNewsTemplates.length; i++) {
+    let randomIndex = Math.floor(Math.random() * sectorNewsTemplates.length);
+    while (usedSectorTemplates.has(randomIndex) && usedSectorTemplates.size < sectorNewsTemplates.length) {
+      randomIndex = Math.floor(Math.random() * sectorNewsTemplates.length);
+    }
+    usedSectorTemplates.add(randomIndex);
+
+    const template = sectorNewsTemplates[randomIndex];
+    const stableId = createStableId(`sector-${template.title}-${template.source}`);
+
+    articles.push({
+      id: stableId,
+      title: template.title,
+      description: template.description,
+      url: `https://example.com/news/sector`,
+      source: template.source,
+      publishedAt: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
+      symbol: "MARKET",
+      isMajor: template.isMajor,
+      category: "sector",
+      sentiment: template.sentiment,
+    });
+  }
+
+  // Add market news
+  for (let i = 0; i < 2 && i < marketNewsTemplates.length; i++) {
+    let randomIndex = Math.floor(Math.random() * marketNewsTemplates.length);
+    while (usedMarketTemplates.has(randomIndex) && usedMarketTemplates.size < marketNewsTemplates.length) {
+      randomIndex = Math.floor(Math.random() * marketNewsTemplates.length);
+    }
+    usedMarketTemplates.add(randomIndex);
+
+    const template = marketNewsTemplates[randomIndex];
+    const stableId = createStableId(`market-${template.title}-${template.source}`);
+
+    articles.push({
+      id: stableId,
+      title: template.title,
+      description: template.description,
+      url: `https://example.com/news/market`,
+      source: template.source,
+      publishedAt: new Date(Date.now() - Math.random() * 7 * 24 * 60 * 60 * 1000).toISOString(),
+      symbol: "MARKET",
+      isMajor: template.isMajor,
+      category: "market",
+      sentiment: template.sentiment,
+    });
+  }
+
+  return articles.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 };
 
 const getCurrentPrice = (symbol: string): number => {
