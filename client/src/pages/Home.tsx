@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useAuth } from "@/_core/hooks/useAuth";
 import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2, Star, TrendingUp, TrendingDown, MessageSquare, Filter, LineChart as LineChartIcon, Activity, Target } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts";
@@ -9,6 +10,7 @@ import { generateBenchmarkData, calculateBenchmarkMetrics, BenchmarkComparison a
 import BenchmarkComparisonComponent from "@/components/BenchmarkComparisonChart";
 import BenchmarkSelector from "@/components/BenchmarkSelector";
 import DateRangeSelector from "@/components/DateRangeSelector";
+import { getStockPrice, getIndexData } from "@/lib/apiService";
 
 interface Stock {
   symbol: string;
@@ -319,22 +321,38 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
   return articles.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
 };
 
-const getCurrentPrice = (symbol: string): number => {
-  const basePrices: Record<string, number> = {
-    AAPL: 145.02,
-    GOOGL: 1044.80,
-    MSFT: 420.50,
-    TSLA: 86.53,
-    AMZN: 195.75,
-    META: 520.30,
-    NVDA: 875.20,
-    NFLX: 285.40,
-  };
+// Fallback prices for when API is unavailable
+const FALLBACK_PRICES: Record<string, number> = {
+  AAPL: 145.02,
+  GOOGL: 1044.80,
+  MSFT: 420.50,
+  TSLA: 86.53,
+  AMZN: 195.75,
+  META: 520.30,
+  NVDA: 875.20,
+  NFLX: 285.40,
+};
 
-  return basePrices[symbol] || Math.random() * 500 + 50;
+const getCurrentPrice = (symbol: string): number => {
+  return FALLBACK_PRICES[symbol] || Math.random() * 500 + 50;
+};
+
+// Async function to fetch real stock price from API
+const fetchRealStockPrice = async (symbol: string): Promise<number | null> => {
+  try {
+    const priceData = await getStockPrice(symbol);
+    return priceData ? priceData.price : null;
+  } catch (error) {
+    console.error(`Error fetching real price for ${symbol}:`, error);
+    return null;
+  }
 };
 
 export default function Home() {
+  // The userAuth hooks provides authentication state
+  // To implement login/logout functionality, simply call logout() or redirect to getLoginUrl()
+  let { user, loading, error, isAuthenticated, logout } = useAuth();
+
   const { theme, toggleTheme } = useTheme();
   const [stocks, setStocks] = useState<Stock[]>([]);
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
@@ -379,10 +397,61 @@ export default function Home() {
     }
   }, []);
 
+  // Fetch real stock prices from API
+  useEffect(() => {
+    const updateStockPrices = async () => {
+      if (stocks.length === 0) return;
+      
+      const updatedStocks = await Promise.all(
+        stocks.map(async (stock) => {
+          const realPrice = await fetchRealStockPrice(stock.symbol);
+          return {
+            ...stock,
+            currentPrice: realPrice ?? stock.currentPrice,
+          };
+        })
+      );
+      
+      setStocks(updatedStocks);
+    };
+    
+    // Fetch prices immediately and then every 5 minutes
+    updateStockPrices();
+    const interval = setInterval(updateStockPrices, 5 * 60 * 1000);
+    
+    return () => clearInterval(interval);
+  }, [stocks]);
+
   // Save stocks to localStorage
   useEffect(() => {
     localStorage.setItem("stocks", JSON.stringify(stocks));
   }, [stocks]);
+
+  // Fetch real watchlist prices from API
+  useEffect(() => {
+    const updateWatchlistPrices = async () => {
+      if (watchlist.length === 0) return;
+      
+      const updatedWatchlist = await Promise.all(
+        watchlist.map(async (item) => {
+          const realPrice = await fetchRealStockPrice(item.symbol);
+          return {
+            ...item,
+            previousPrice: item.currentPrice,
+            currentPrice: realPrice ?? item.currentPrice,
+          };
+        })
+      );
+      
+      setWatchlist(updatedWatchlist);
+    };
+    
+    // Fetch prices immediately and then every 5 minutes
+    updateWatchlistPrices();
+    const interval = setInterval(updateWatchlistPrices, 5 * 60 * 1000);
+    
+    return () => clearInterval(interval);
+  }, [watchlist.length]);
 
   // Save watchlist to localStorage
   useEffect(() => {
@@ -480,13 +549,25 @@ export default function Home() {
     const purchasePrice = parseFloat(formData.get("purchasePrice") as string);
 
     if (symbol && quantity > 0 && purchasePrice > 0) {
-      const newStock: Stock = {
-        symbol,
-        quantity,
-        purchasePrice,
-        currentPrice: getCurrentPrice(symbol),
-      };
-      setStocks([...stocks, newStock]);
+      const existingStock = stocks.find((s) => s.symbol === symbol);
+      
+      if (existingStock) {
+        setStocks(
+          stocks.map((s) =>
+            s.symbol === symbol
+              ? { ...s, quantity: s.quantity + quantity }
+              : s
+          )
+        );
+      } else {
+        const newStock: Stock = {
+          symbol,
+          quantity,
+          purchasePrice,
+          currentPrice: getCurrentPrice(symbol),
+        };
+        setStocks([...stocks, newStock]);
+      }
       e.currentTarget.reset();
     }
   };
@@ -954,13 +1035,13 @@ export default function Home() {
 
                   {/* Stock Cards */}
                   <div className="space-y-4">
-                    {sortedStocks.map((stock) => {
+                    {sortedStocks.map((stock, index) => {
                       const profitLoss = stock.currentPrice * stock.quantity - stock.purchasePrice * stock.quantity;
                       const profitLossPercent = ((profitLoss / (stock.purchasePrice * stock.quantity)) * 100).toFixed(2);
                       const alert = priceAlerts.find((a) => a.symbol === stock.symbol);
 
                       return (
-                        <div key={stock.symbol} className={`p-4 rounded-lg border ${profitLoss >= 0 ? (theme === "dark" ? "border-green-600 bg-green-900 bg-opacity-20" : "border-green-300 bg-green-50") : theme === "dark" ? "border-red-600 bg-red-900 bg-opacity-20" : "border-red-300 bg-red-50"}`}>
+                        <div key={`${stock.symbol}-${index}`} className={`p-4 rounded-lg border ${profitLoss >= 0 ? (theme === "dark" ? "border-green-600 bg-green-900 bg-opacity-20" : "border-green-300 bg-green-50") : theme === "dark" ? "border-red-600 bg-red-900 bg-opacity-20" : "border-red-300 bg-red-50"}`}>
                           <div className="flex justify-between items-start mb-3">
                             <div>
                               <h3 className="text-lg font-bold">{stock.symbol}</h3>
@@ -1067,13 +1148,13 @@ export default function Home() {
                 <p className="text-gray-500">No stocks in your watchlist</p>
               ) : (
                 <div className="space-y-4">
-                  {watchlist.map((item) => {
+                  {watchlist.map((item, index) => {
                     const priceChange = item.currentPrice - item.previousPrice;
                     const priceChangePercent = ((priceChange / item.previousPrice) * 100).toFixed(2);
                     const alert = priceAlerts.find((a) => a.symbol === item.symbol);
 
                     return (
-                      <div key={item.symbol} className={`p-4 rounded-lg border ${priceChange >= 0 ? (theme === "dark" ? "border-green-600 bg-green-900 bg-opacity-20" : "border-green-300 bg-green-50") : theme === "dark" ? "border-red-600 bg-red-900 bg-opacity-20" : "border-red-300 bg-red-50"}`}>
+                      <div key={`${item.symbol}-${index}`} className={`p-4 rounded-lg border ${priceChange >= 0 ? (theme === "dark" ? "border-green-600 bg-green-900 bg-opacity-20" : "border-green-300 bg-green-50") : theme === "dark" ? "border-red-600 bg-red-900 bg-opacity-20" : "border-red-300 bg-red-50"}`}>
                         <div className="flex justify-between items-start mb-3">
                           <div>
                             <h3 className="text-lg font-bold">
