@@ -395,14 +395,16 @@ export default function Home() {
     localStorage.setItem("newsCategory", JSON.stringify(newsCategory));
   }, [newsCategory]);
 
-  // Generate news and check alerts
+  // Generate news when stocks or watchlist changes
   useEffect(() => {
     const allSymbols = [...stocks.map((s) => s.symbol), ...watchlist.map((w) => w.symbol)];
     if (allSymbols.length > 0) {
       setNewsArticles(generateMockNews(allSymbols));
     }
+  }, [stocks, watchlist]);
 
-    // Check price alerts
+  // Check price alerts when stocks, watchlist, or alerts change
+  useEffect(() => {
     const allItems = [
       ...stocks.map((s) => ({ symbol: s.symbol, currentPrice: s.currentPrice })),
       ...watchlist.map((w) => ({ symbol: w.symbol, currentPrice: w.currentPrice })),
@@ -419,14 +421,16 @@ export default function Home() {
         }
       }
     });
+  }, [stocks, watchlist, priceAlerts, notificationsEnabled]);
 
-    // Check for major news and send notifications
+  // Check for major news and send notifications
+  useEffect(() => {
     newsArticles.forEach((article) => {
       if (article.isMajor && notificationsEnabled) {
         sendNotification(`${article.symbol} News: ${article.title}`, article.description);
       }
     });
-  }, [stocks, watchlist, priceAlerts, notificationsEnabled, newsArticles]);
+  }, [newsArticles, notificationsEnabled]);
 
   const sendNotification = (title: string, body: string) => {
     if ("Notification" in window && Notification.permission === "granted") {
