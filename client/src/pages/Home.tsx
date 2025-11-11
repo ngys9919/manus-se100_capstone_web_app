@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts";
 import { calculatePortfolioMetrics, generatePerformanceData, PortfolioMetrics, PerformanceData } from "@/lib/analytics";
 import AnalyticsDashboard from "@/components/AnalyticsDashboard";
-import { generateBenchmarkData, calculateBenchmarkMetrics, BenchmarkComparison as BenchmarkComparisonData, BenchmarkMetrics, BenchmarkIndex, getAvailableIndices } from "@/lib/benchmarkComparison";
+import { generateBenchmarkData, calculateBenchmarkMetrics, BenchmarkComparison as BenchmarkComparisonData, BenchmarkMetrics, BenchmarkIndex, getAvailableIndices, DateRange } from "@/lib/benchmarkComparison";
 import BenchmarkComparisonComponent from "@/components/BenchmarkComparisonChart";
 import BenchmarkSelector from "@/components/BenchmarkSelector";
+import DateRangeSelector from "@/components/DateRangeSelector";
 
 interface Stock {
   symbol: string;
@@ -354,6 +355,7 @@ export default function Home() {
   const [benchmarkData, setBenchmarkData] = useState<BenchmarkComparisonData[]>([]);
   const [benchmarkMetrics, setBenchmarkMetrics] = useState<BenchmarkMetrics | null>(null);
   const [selectedBenchmark, setSelectedBenchmark] = useState<BenchmarkIndex>("sp500");
+  const [selectedDateRange, setSelectedDateRange] = useState<DateRange>("YTD");
 
   // Load data from localStorage on mount
   useEffect(() => {
@@ -452,8 +454,8 @@ export default function Home() {
       setPortfolioMetrics(metrics);
       setPerformanceData(performance);
       
-      const benchmark = generateBenchmarkData(performance, selectedBenchmark);
-      const benchmarkMetricsData = calculateBenchmarkMetrics(performance, metrics, selectedBenchmark);
+      const benchmark = generateBenchmarkData(performance, selectedBenchmark, selectedDateRange);
+      const benchmarkMetricsData = calculateBenchmarkMetrics(performance, metrics, selectedBenchmark, selectedDateRange);
       setBenchmarkData(benchmark);
       setBenchmarkMetrics(benchmarkMetricsData);
     } else {
@@ -462,7 +464,7 @@ export default function Home() {
       setBenchmarkData([]);
       setBenchmarkMetrics(null);
     }
-  }, [stocks, selectedBenchmark]);
+  }, [stocks, selectedBenchmark, selectedDateRange]);
 
   const sendNotification = (title: string, body: string) => {
     if ("Notification" in window && Notification.permission === "granted") {
@@ -1184,6 +1186,7 @@ export default function Home() {
             ) : benchmarkMetrics ? (
               <>
                 <BenchmarkSelector selectedBenchmark={selectedBenchmark} onBenchmarkChange={setSelectedBenchmark} />
+                <DateRangeSelector selectedRange={selectedDateRange} onRangeChange={setSelectedDateRange} />
                 <BenchmarkComparisonComponent benchmarkData={benchmarkData} benchmarkMetrics={benchmarkMetrics} selectedBenchmark={selectedBenchmark} />
               </>
             ) : (

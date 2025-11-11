@@ -1,6 +1,7 @@
 import { PerformanceData } from "./analytics";
 
 export type BenchmarkIndex = "sp500" | "nasdaq100" | "dowjones";
+export type DateRange = "1M" | "3M" | "6M" | "1Y" | "YTD";
 
 export interface BenchmarkComparison {
   date: string;
@@ -53,19 +54,61 @@ export const getAvailableIndices = (): { value: BenchmarkIndex; label: string }[
   ];
 };
 
+// Filter performance data by date range
+export const filterDataByDateRange = (
+  performanceData: PerformanceData[],
+  dateRange: DateRange
+): PerformanceData[] => {
+  // If no data, return all data
+  if (performanceData.length === 0) {
+    return performanceData;
+  }
+
+  const now = new Date();
+  let startDate = new Date();
+
+  switch (dateRange) {
+    case "1M":
+      startDate.setMonth(now.getMonth() - 1);
+      break;
+    case "3M":
+      startDate.setMonth(now.getMonth() - 3);
+      break;
+    case "6M":
+      startDate.setMonth(now.getMonth() - 6);
+      break;
+    case "1Y":
+      startDate.setFullYear(now.getFullYear() - 1);
+      break;
+    case "YTD":
+      startDate = new Date(now.getFullYear(), 0, 1);
+      break;
+  }
+
+  const filtered = performanceData.filter((data) => {
+    const dataDate = new Date(data.date);
+    return dataDate >= startDate;
+  });
+
+  // If no data matches the filter, return all data
+  return filtered.length > 0 ? filtered : performanceData;
+};
+
 // Generate benchmark performance data for selected index
 export const generateBenchmarkData = (
   performanceData: PerformanceData[],
-  index: BenchmarkIndex
+  index: BenchmarkIndex,
+  dateRange: DateRange = "YTD"
 ): BenchmarkComparison[] => {
   const indexData = getIndexData(index);
   const benchmarkReturns = indexData.returns;
+  const filteredData = filterDataByDateRange(performanceData, dateRange);
 
-  return performanceData.map((data, idx) => ({
+  return filteredData.map((data, idx) => ({
     date: data.date,
     portfolioReturn: data.return,
-    benchmarkReturn: benchmarkReturns[idx] || 0.5,
-    outperformance: data.return - (benchmarkReturns[idx] || 0.5),
+    benchmarkReturn: benchmarkReturns[idx % benchmarkReturns.length] || 0.5,
+    outperformance: data.return - (benchmarkReturns[idx % benchmarkReturns.length] || 0.5),
   }));
 };
 
@@ -77,22 +120,41 @@ export const calculateBenchmarkMetrics = (
     sharpeRatio: number;
     volatility: number;
   },
-  index: BenchmarkIndex
+  index: BenchmarkIndex,
+  dateRange: DateRange = "YTD"
 ): BenchmarkMetrics => {
   const indexData = getIndexData(index);
   const benchmarkReturns = indexData.returns;
+  const filteredData = filterDataByDateRange(performanceData, dateRange);
 
-  // Calculate benchmark YTD return (average of available returns)
-  const benchmarkYTD = benchmarkReturns.slice(0, performanceData.length).reduce((a, b) => a + b, 0) / performanceData.length;
+  // Handle empty data
+  if (filteredData.length === 0) {
+    return {
+      portfolioYTD: 0,
+      benchmarkYTD: 0,
+      outperformance: 0,
+      volatilityDifference: 0,
+      sharpeComparison: 0,
+    };
+  }
+
+  // Calculate benchmark return for the selected period
+  const benchmarkPeriodReturn =
+    benchmarkReturns.slice(0, filteredData.length).reduce((a, b) => a + b, 0) /
+    filteredData.length;
+
+  // Calculate portfolio return for the selected period
+  const portfolioPeriodReturn =
+    filteredData.reduce((sum, data) => sum + data.return, 0) / filteredData.length;
 
   // Calculate benchmark Sharpe ratio (assuming risk-free rate of 4.5%)
   const riskFreeRate = 4.5;
-  const benchmarkSharpeRatio = (benchmarkYTD - riskFreeRate) / indexData.volatility;
+  const benchmarkSharpeRatio = (benchmarkPeriodReturn - riskFreeRate) / indexData.volatility;
 
   return {
-    portfolioYTD: portfolioMetrics.ytdReturn,
-    benchmarkYTD: benchmarkYTD,
-    outperformance: portfolioMetrics.ytdReturn - benchmarkYTD,
+    portfolioYTD: portfolioPeriodReturn,
+    benchmarkYTD: benchmarkPeriodReturn,
+    outperformance: portfolioPeriodReturn - benchmarkPeriodReturn,
     volatilityDifference: portfolioMetrics.volatility - indexData.volatility,
     sharpeComparison: portfolioMetrics.sharpeRatio - benchmarkSharpeRatio,
   };
