@@ -1,16 +1,19 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { TrendingUp, TrendingDown, Target } from "lucide-react";
-import { BenchmarkComparison, BenchmarkMetrics, getBenchmarkStatus, getBenchmarkStatusColor } from "@/lib/benchmarkComparison";
+import { BenchmarkComparison, BenchmarkMetrics, getBenchmarkStatus, getBenchmarkStatusColor, BenchmarkIndex, getIndexName, getIndexColor } from "@/lib/benchmarkComparison";
 
 interface BenchmarkComparisonProps {
   benchmarkData: BenchmarkComparison[];
   benchmarkMetrics: BenchmarkMetrics;
+  selectedBenchmark?: BenchmarkIndex;
 }
 
-export default function BenchmarkComparisonChart({ benchmarkData, benchmarkMetrics }: BenchmarkComparisonProps) {
+export default function BenchmarkComparisonChart({ benchmarkData, benchmarkMetrics, selectedBenchmark = "sp500" }: BenchmarkComparisonProps) {
   const status = getBenchmarkStatus(benchmarkMetrics.outperformance);
   const statusColor = getBenchmarkStatusColor(benchmarkMetrics.outperformance);
   const isOutperforming = benchmarkMetrics.outperformance > 0;
+  const benchmarkName = getIndexName(selectedBenchmark);
+  const benchmarkColor = getIndexColor(selectedBenchmark);
 
   return (
     <div className="space-y-6">
@@ -19,7 +22,7 @@ export default function BenchmarkComparisonChart({ benchmarkData, benchmarkMetri
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold flex items-center gap-2">
             <Target className="w-5 h-5" style={{ color: statusColor }} />
-            S&P 500 Benchmark Comparison
+{benchmarkName} Benchmark Comparison
           </h3>
           <div
             className="px-3 py-1 rounded-full text-sm font-semibold text-white"
@@ -98,12 +101,12 @@ export default function BenchmarkComparisonChart({ benchmarkData, benchmarkMetri
               />
               <Line
                 type="monotone"
-                dataKey="sp500Return"
-                stroke="#ef4444"
+                dataKey="benchmarkReturn"
+                stroke={benchmarkColor}
                 strokeWidth={2}
-                dot={{ fill: "#ef4444", r: 4 }}
+                dot={{ fill: benchmarkColor, r: 4 }}
                 activeDot={{ r: 6 }}
-                name="S&P 500 Return %"
+                name={benchmarkName + " Return %"}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -150,11 +153,11 @@ export default function BenchmarkComparisonChart({ benchmarkData, benchmarkMetri
             </div>
             <div>
               <div className="flex justify-between mb-2">
-                <span className="text-sm font-medium">S&P 500 Volatility</span>
+                <span className="text-sm font-medium">{benchmarkName} Volatility</span>
                 <span className="text-sm font-bold">~1.20%</span>
               </div>
               <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2">
-                <div className="bg-red-600 h-2 rounded-full" style={{ width: "100%" }}></div>
+                <div className="h-2 rounded-full" style={{ backgroundColor: benchmarkColor, width: "100%" }}></div>
               </div>
             </div>
           </div>

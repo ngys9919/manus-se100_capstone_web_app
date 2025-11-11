@@ -1184,7 +1184,7 @@ export default function Home() {
             ) : benchmarkMetrics ? (
               <>
                 <BenchmarkSelector selectedBenchmark={selectedBenchmark} onBenchmarkChange={setSelectedBenchmark} />
-                <BenchmarkComparisonComponent benchmarkData={benchmarkData} benchmarkMetrics={benchmarkMetrics} />
+                <BenchmarkComparisonComponent benchmarkData={benchmarkData} benchmarkMetrics={benchmarkMetrics} selectedBenchmark={selectedBenchmark} />
               </>
             ) : (
               <div className="text-center py-8">
