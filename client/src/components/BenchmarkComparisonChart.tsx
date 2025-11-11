@@ -39,11 +39,11 @@ export default function BenchmarkComparisonChart({ benchmarkData, benchmarkMetri
             </p>
           </div>
 
-          {/* S&P 500 YTD */}
+          {/* Benchmark YTD */}
           <div className="bg-slate-50 dark:bg-slate-700 rounded-lg p-4">
-            <p className="text-sm text-muted-foreground mb-1">S&P 500 YTD</p>
-            <p className={`text-2xl font-bold ${benchmarkMetrics.sp500YTD >= 0 ? "text-green-600" : "text-red-600"}`}>
-              {benchmarkMetrics.sp500YTD.toFixed(2)}%
+            <p className="text-sm text-muted-foreground mb-1">Benchmark YTD</p>
+            <p className={`text-2xl font-bold ${benchmarkMetrics.benchmarkYTD >= 0 ? "text-green-600" : "text-red-600"}`}>
+              {benchmarkMetrics.benchmarkYTD.toFixed(2)}%
             </p>
           </div>
 

@@ -5,8 +5,9 @@ import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts";
 import { calculatePortfolioMetrics, generatePerformanceData, PortfolioMetrics, PerformanceData } from "@/lib/analytics";
 import AnalyticsDashboard from "@/components/AnalyticsDashboard";
-import { generateSP500Data, calculateBenchmarkMetrics, BenchmarkComparison as BenchmarkComparisonData, BenchmarkMetrics } from "@/lib/benchmarkComparison";
+import { generateBenchmarkData, calculateBenchmarkMetrics, BenchmarkComparison as BenchmarkComparisonData, BenchmarkMetrics, BenchmarkIndex, getAvailableIndices } from "@/lib/benchmarkComparison";
 import BenchmarkComparisonComponent from "@/components/BenchmarkComparisonChart";
+import BenchmarkSelector from "@/components/BenchmarkSelector";
 
 interface Stock {
   symbol: string;
@@ -352,6 +353,7 @@ export default function Home() {
   const [performanceData, setPerformanceData] = useState<PerformanceData[]>([]);
   const [benchmarkData, setBenchmarkData] = useState<BenchmarkComparisonData[]>([]);
   const [benchmarkMetrics, setBenchmarkMetrics] = useState<BenchmarkMetrics | null>(null);
+  const [selectedBenchmark, setSelectedBenchmark] = useState<BenchmarkIndex>("sp500");
 
   // Load data from localStorage on mount
   useEffect(() => {
@@ -450,8 +452,8 @@ export default function Home() {
       setPortfolioMetrics(metrics);
       setPerformanceData(performance);
       
-      const benchmark = generateSP500Data(performance);
-      const benchmarkMetricsData = calculateBenchmarkMetrics(performance, metrics);
+      const benchmark = generateBenchmarkData(performance, selectedBenchmark);
+      const benchmarkMetricsData = calculateBenchmarkMetrics(performance, metrics, selectedBenchmark);
       setBenchmarkData(benchmark);
       setBenchmarkMetrics(benchmarkMetricsData);
     } else {
@@ -460,7 +462,7 @@ export default function Home() {
       setBenchmarkData([]);
       setBenchmarkMetrics(null);
     }
-  }, [stocks]);
+  }, [stocks, selectedBenchmark]);
 
   const sendNotification = (title: string, body: string) => {
     if ("Notification" in window && Notification.permission === "granted") {
@@ -1180,7 +1182,10 @@ export default function Home() {
                 <p className="text-gray-500">Add stocks to your portfolio to compare against the S&P 500 benchmark.</p>
               </div>
             ) : benchmarkMetrics ? (
-              <BenchmarkComparisonComponent benchmarkData={benchmarkData} benchmarkMetrics={benchmarkMetrics} />
+              <>
+                <BenchmarkSelector selectedBenchmark={selectedBenchmark} onBenchmarkChange={setSelectedBenchmark} />
+                <BenchmarkComparisonComponent benchmarkData={benchmarkData} benchmarkMetrics={benchmarkMetrics} />
+              </>
             ) : (
               <div className="text-center py-8">
                 <p className="text-gray-500">Loading benchmark data...</p>
