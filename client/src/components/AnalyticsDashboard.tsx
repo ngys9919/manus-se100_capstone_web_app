@@ -1,7 +1,9 @@
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
-import { TrendingUp, TrendingDown, Activity, AlertCircle, Download } from "lucide-react";
+import { TrendingUp, TrendingDown, Activity, AlertCircle, Download, FileText } from "lucide-react";
+import { useRef } from "react";
 import { PortfolioMetrics, PerformanceData } from "@/lib/analytics";
 import { generateCompleteCSV, downloadCSV } from "@/lib/csvExport";
+import { generatePDFReport } from "@/lib/pdfExport";
 
 interface AnalyticsDashboardProps {
   metrics: PortfolioMetrics;
@@ -12,6 +14,7 @@ interface AnalyticsDashboardProps {
 export default function AnalyticsDashboard({ metrics, performanceData, stocks = [] }: AnalyticsDashboardProps) {
   const isPositive = metrics.totalGain >= 0;
   const isGoodSharpe = metrics.sharpeRatio > 0.5;
+  const chartRef = useRef<HTMLDivElement>(null);
 
   const handleExportCSV = () => {
     const csvContent = generateCompleteCSV(metrics, stocks, performanceData);
@@ -19,10 +22,22 @@ export default function AnalyticsDashboard({ metrics, performanceData, stocks = 
     downloadCSV(csvContent, filename);
   };
 
+  const handleExportPDF = async () => {
+    const chartElement = chartRef.current?.querySelector('[role="img"]') as HTMLElement;
+    await generatePDFReport(metrics, stocks, performanceData, chartElement || undefined);
+  };
+
   return (
     <div className="space-y-6">
-      {/* Export Button */}
-      <div className="flex justify-end mb-4">
+      {/* Export Buttons */}
+      <div className="flex justify-end gap-3 mb-4">
+        <button
+          onClick={handleExportPDF}
+          className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold transition-colors"
+        >
+          <FileText size={18} />
+          Export to PDF
+        </button>
         <button
           onClick={handleExportCSV}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition-colors"
@@ -79,7 +94,7 @@ export default function AnalyticsDashboard({ metrics, performanceData, stocks = 
       </div>
 
       {/* Performance Chart */}
-      <div className="bg-white dark:bg-slate-800 rounded-lg p-6 border border-border">
+      <div className="bg-white dark:bg-slate-800 rounded-lg p-6 border border-border" ref={chartRef}>
         <h3 className="text-lg font-semibold mb-4">7-Day Performance</h3>
         <div style={{ height: "300px" }}>
           <ResponsiveContainer width="100%" height="100%">
