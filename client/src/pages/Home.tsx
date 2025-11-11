@@ -140,6 +140,17 @@ const analyzeSentiment = (title: string, description: string): NewsSentiment => 
   return "neutral";
 };
 
+// Simple hash function to create stable IDs based on content
+const createStableId = (content: string): string => {
+  let hash = 0;
+  for (let i = 0; i < content.length; i++) {
+    const char = content.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  return Math.abs(hash).toString(36);
+};
+
 // Mock financial news data - in production, this would come from a real API
 const generateMockNews = (symbols: string[]): NewsArticle[] => {
   const newsTemplates = [
@@ -223,8 +234,9 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       const template = newsTemplates[randomIndex];
       const title = template.title.replace("{symbol}", symbol);
 
+      const stableId = createStableId(`${symbol}-${title}-${template.source}`);
       articles.push({
-        id: `${symbol}-${i}-${Date.now()}`,
+        id: stableId,
         title,
         description: template.description,
         url: `https://example.com/news/${symbol}`,
@@ -241,7 +253,7 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
   // Add some market-wide news
   const marketNews: NewsArticle[] = [
     {
-      id: `market-1-${Date.now()}`,
+      id: createStableId("Stock market reaches new milestone-Reuters"),
       title: "Stock market reaches new milestone",
       description: "Global markets show strong performance amid positive economic indicators.",
       url: "https://example.com/news/market",
@@ -253,7 +265,7 @@ const generateMockNews = (symbols: string[]): NewsArticle[] => {
       sentiment: "positive",
     },
     {
-      id: `sector-1-${Date.now()}`,
+      id: createStableId("Technology sector outperforms market-Bloomberg"),
       title: "Technology sector outperforms market",
       description: "Tech stocks lead market gains with strong earnings reports.",
       url: "https://example.com/news/tech",
