@@ -107,3 +107,15 @@
 - [x] Store watchlist in localStorage
 - [x] Display watchlist news feed
 - [x] Test watchlist functionality
+
+
+## Remove Stock Feature with Confirmation Modal
+
+- [x] Create ConfirmationModal component
+- [x] Implement confirmation dialog for removing stocks from portfolio
+- [x] Implement confirmation dialog for removing stocks from watchlist
+- [x] Add warning icon and clear messaging in modal
+- [x] Add Cancel and Remove buttons to modal
+- [x] Style modal to match light/dark theme
+- [x] Test confirmation modal functionality
+- [x] Verify data persistence after removal

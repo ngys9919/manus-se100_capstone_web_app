@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAuth } from "@/_core/hooks/useAuth";
+import ConfirmationModal from "@/components/ConfirmationModal";
 import { Moon, Sun, ArrowUpDown, X, Download, BarChart3, PieChart as PieChartIcon, ExternalLink, Newspaper, RefreshCw, Bell, AlertCircle, Trash2, Star, TrendingUp, TrendingDown, MessageSquare, Filter, LineChart as LineChartIcon, Activity, Target } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, Legend, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line } from "recharts";
@@ -374,6 +375,7 @@ export default function Home() {
   const [benchmarkMetrics, setBenchmarkMetrics] = useState<BenchmarkMetrics | null>(null);
   const [selectedBenchmark, setSelectedBenchmark] = useState<BenchmarkIndex>("sp500");
   const [selectedDateRange, setSelectedDateRange] = useState<DateRange>("YTD");
+  const [confirmModal, setConfirmModal] = useState<{ isOpen: boolean; symbol: string; type: "remove" | "removeWatchlist" } | null>(null);
 
   // Load data from localStorage on mount
   useEffect(() => {
@@ -420,12 +422,12 @@ export default function Home() {
     const interval = setInterval(updateStockPrices, 5 * 60 * 1000);
     
     return () => clearInterval(interval);
-  }, [stocks]);
+  }, [stocks.length]);
 
   // Save stocks to localStorage
   useEffect(() => {
     localStorage.setItem("stocks", JSON.stringify(stocks));
-  }, [stocks]);
+  }, [stocks.length]);
 
   // Fetch real watchlist prices from API
   useEffect(() => {
@@ -456,7 +458,7 @@ export default function Home() {
   // Save watchlist to localStorage
   useEffect(() => {
     localStorage.setItem("watchlist", JSON.stringify(watchlist));
-  }, [watchlist]);
+  }, [watchlist.length]);
 
   // Save alerts to localStorage
   useEffect(() => {
@@ -504,7 +506,7 @@ export default function Home() {
         }
       }
     });
-  }, [stocks, watchlist, priceAlerts, notificationsEnabled]);
+  }, [stocks.length, watchlist.length, priceAlerts.length, notificationsEnabled]);
 
   // Check for major news and send notifications
   useEffect(() => {
@@ -591,13 +593,32 @@ export default function Home() {
   };
 
   const handleRemoveStock = (symbol: string) => {
+    setConfirmModal({ isOpen: true, symbol, type: "remove" });
+  };
+
+  const confirmRemoveStock = (symbol: string) => {
     setStocks(stocks.filter((s) => s.symbol !== symbol));
     setPriceAlerts(priceAlerts.filter((a) => a.symbol !== symbol));
+    setConfirmModal(null);
   };
 
   const handleRemoveFromWatchlist = (symbol: string) => {
+    setConfirmModal({ isOpen: true, symbol, type: "removeWatchlist" });
+  };
+
+  const confirmRemoveFromWatchlist = (symbol: string) => {
     setWatchlist(watchlist.filter((w) => w.symbol !== symbol));
     setPriceAlerts(priceAlerts.filter((a) => a.symbol !== symbol));
+    setConfirmModal(null);
+  };
+
+  const handleConfirmModalAction = () => {
+    if (!confirmModal) return;
+    if (confirmModal.type === "remove") {
+      confirmRemoveStock(confirmModal.symbol);
+    } else if (confirmModal.type === "removeWatchlist") {
+      confirmRemoveFromWatchlist(confirmModal.symbol);
+    }
   };
 
   const handleSetPriceAlert = (symbol: string, upperTarget?: number, lowerTarget?: number) => {
@@ -1047,7 +1068,7 @@ export default function Home() {
                               <h3 className="text-lg font-bold">{stock.symbol}</h3>
                               <p className="text-sm text-gray-500">{stock.quantity} shares @ ${stock.purchasePrice.toFixed(2)}</p>
                             </div>
-                            <button onClick={() => handleRemoveStock(stock.symbol)} className="text-red-600 hover:text-red-800">
+                            <button onClick={() => handleRemoveStock(stock.symbol)} title={`Remove ${stock.symbol} from portfolio`} className="text-red-600 hover:text-red-800 dark:hover:text-red-400 transition-colors">
                               <Trash2 size={20} />
                             </button>
                           </div>
@@ -1162,7 +1183,7 @@ export default function Home() {
                             </h3>
                             <p className="text-sm text-gray-500">Added {item.addedDate}</p>
                           </div>
-                          <button onClick={() => handleRemoveFromWatchlist(item.symbol)} className="text-red-600 hover:text-red-800">
+                          <button onClick={() => handleRemoveFromWatchlist(item.symbol)} title={`Remove ${item.symbol} from watchlist`} className="text-red-600 hover:text-red-800 dark:hover:text-red-400 transition-colors">
                             <Trash2 size={20} />
                           </button>
                         </div>
@@ -1278,6 +1299,18 @@ export default function Home() {
           </div>
         )}
       </main>
+
+      {/* Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={confirmModal?.isOpen ?? false}
+        title={confirmModal?.type === "remove" ? "Remove Stock from Portfolio" : "Remove Stock from Watchlist"}
+        message={`Are you sure you want to remove ${confirmModal?.symbol} from your ${confirmModal?.type === "remove" ? "portfolio" : "watchlist"}? This action cannot be undone.`}
+        confirmText="Remove"
+        cancelText="Cancel"
+        isDangerous={true}
+        onConfirm={handleConfirmModalAction}
+        onCancel={() => setConfirmModal(null)}
+      />
     </div>
   );
 }
