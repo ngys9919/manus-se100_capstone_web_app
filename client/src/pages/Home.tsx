@@ -591,17 +591,13 @@ export default function Home() {
   };
 
   const handleRemoveStock = (symbol: string) => {
-    if (window.confirm(`Are you sure you want to remove ${symbol} from your portfolio? This action cannot be undone.`)) {
-      setStocks(stocks.filter((s) => s.symbol !== symbol));
-      setPriceAlerts(priceAlerts.filter((a) => a.symbol !== symbol));
-    }
+    setStocks(stocks.filter((s) => s.symbol !== symbol));
+    setPriceAlerts(priceAlerts.filter((a) => a.symbol !== symbol));
   };
 
   const handleRemoveFromWatchlist = (symbol: string) => {
-    if (window.confirm(`Are you sure you want to remove ${symbol} from your watchlist?`)) {
-      setWatchlist(watchlist.filter((w) => w.symbol !== symbol));
-      setPriceAlerts(priceAlerts.filter((a) => a.symbol !== symbol));
-    }
+    setWatchlist(watchlist.filter((w) => w.symbol !== symbol));
+    setPriceAlerts(priceAlerts.filter((a) => a.symbol !== symbol));
   };
 
   const handleSetPriceAlert = (symbol: string, upperTarget?: number, lowerTarget?: number) => {
@@ -1051,12 +1047,7 @@ export default function Home() {
                               <h3 className="text-lg font-bold">{stock.symbol}</h3>
                               <p className="text-sm text-gray-500">{stock.quantity} shares @ ${stock.purchasePrice.toFixed(2)}</p>
                             </div>
-                            <button 
-                              onClick={() => handleRemoveStock(stock.symbol)} 
-                              className="p-2 text-red-600 hover:text-red-800 hover:bg-red-100 dark:hover:bg-red-900 rounded-lg transition-colors duration-200" 
-                              title={`Remove ${stock.symbol} from portfolio`}
-                              aria-label={`Remove ${stock.symbol}`}
-                            >
+                            <button onClick={() => handleRemoveStock(stock.symbol)} className="text-red-600 hover:text-red-800">
                               <Trash2 size={20} />
                             </button>
                           </div>
@@ -1171,12 +1162,7 @@ export default function Home() {
                             </h3>
                             <p className="text-sm text-gray-500">Added {item.addedDate}</p>
                           </div>
-                          <button 
-                            onClick={() => handleRemoveFromWatchlist(item.symbol)} 
-                            className="p-2 text-red-600 hover:text-red-800 hover:bg-red-100 dark:hover:bg-red-900 rounded-lg transition-colors duration-200" 
-                            title={`Remove ${item.symbol} from watchlist`}
-                            aria-label={`Remove ${item.symbol}`}
-                          >
+                          <button onClick={() => handleRemoveFromWatchlist(item.symbol)} className="text-red-600 hover:text-red-800">
                             <Trash2 size={20} />
                           </button>
                         </div>
