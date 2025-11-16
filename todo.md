@@ -119,3 +119,14 @@
 - [x] Style modal to match light/dark theme
 - [x] Test confirmation modal functionality
 - [x] Verify data persistence after removal
+
+
+## Duplicate Stock Prevention Feature
+
+- [x] Check if stock symbol already exists in portfolio when adding
+- [x] Merge quantities instead of creating duplicate entries
+- [x] Show user feedback when stock is merged (toast notifications)
+- [x] Update purchase price calculation for merged stocks (weighted average)
+- [x] Test duplicate prevention functionality
+- [x] Fix localStorage persistence for merged stocks
+- [x] Verify new stocks still add correctly

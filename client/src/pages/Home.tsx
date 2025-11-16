@@ -12,6 +12,7 @@ import BenchmarkComparisonComponent from "@/components/BenchmarkComparisonChart"
 import BenchmarkSelector from "@/components/BenchmarkSelector";
 import DateRangeSelector from "@/components/DateRangeSelector";
 import { getStockPrice, getIndexData } from "@/lib/apiService";
+import { toast } from "sonner";
 
 interface Stock {
   symbol: string;
@@ -427,7 +428,7 @@ export default function Home() {
   // Save stocks to localStorage
   useEffect(() => {
     localStorage.setItem("stocks", JSON.stringify(stocks));
-  }, [stocks.length]);
+  }, [stocks]);
 
   // Fetch real watchlist prices from API
   useEffect(() => {
@@ -554,13 +555,21 @@ export default function Home() {
       const existingStock = stocks.find((s) => s.symbol === symbol);
       
       if (existingStock) {
+        // Calculate weighted average purchase price
+        const totalCost = existingStock.quantity * existingStock.purchasePrice + quantity * purchasePrice;
+        const newTotalQuantity = existingStock.quantity + quantity;
+        const weightedAvgPrice = totalCost / newTotalQuantity;
+        
         setStocks(
           stocks.map((s) =>
             s.symbol === symbol
-              ? { ...s, quantity: s.quantity + quantity }
+              ? { ...s, quantity: newTotalQuantity, purchasePrice: weightedAvgPrice }
               : s
           )
         );
+        
+        // Show toast notification for merged stock
+        toast.success(`${symbol} merged! Added ${quantity} shares at $${purchasePrice.toFixed(2)}. New average price: $${weightedAvgPrice.toFixed(2)}`);
       } else {
         const newStock: Stock = {
           symbol,
@@ -569,8 +578,13 @@ export default function Home() {
           currentPrice: getCurrentPrice(symbol),
         };
         setStocks([...stocks, newStock]);
+        
+        // Show toast notification for new stock
+        toast.success(`${symbol} added! ${quantity} shares at $${purchasePrice.toFixed(2)}`);
       }
       e.currentTarget.reset();
+    } else {
+      toast.error("Please enter valid stock symbol, quantity, and purchase price");
     }
   };
 
