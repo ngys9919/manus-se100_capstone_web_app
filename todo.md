@@ -130,3 +130,17 @@
 - [x] Test duplicate prevention functionality
 - [x] Fix localStorage persistence for merged stocks
 - [x] Verify new stocks still add correctly
+
+
+## Portfolio Sorting Feature
+
+- [x] Add sorting state variables (sortField, sortOrder)
+- [x] Create clickable column headers for sorting
+- [x] Implement sort by symbol (A-Z, Z-A)
+- [x] Implement sort by quantity (ascending/descending)
+- [x] Implement sort by purchase price (ascending/descending)
+- [x] Implement sort by current price (ascending/descending)
+- [x] Implement sort by profit/loss (ascending/descending)
+- [x] Add visual indicator for active sort column and direction
+- [x] Persist sorting preference in localStorage
+- [x] Test sorting with multiple stocks

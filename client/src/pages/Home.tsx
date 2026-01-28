@@ -54,7 +54,7 @@ interface NewsArticle {
   sentiment: "positive" | "negative" | "neutral";
 }
 
-type SortField = "symbol" | "quantity" | "profitLoss" | null;
+type SortField = "symbol" | "quantity" | "purchasePrice" | "currentPrice" | "profitLoss" | null;
 type SortOrder = "asc" | "desc";
 type ChartType = "pie" | "bar";
 type TabType = "portfolio" | "watchlist" | "analytics" | "benchmark";
@@ -701,6 +701,12 @@ export default function Home() {
         } else if (sortField === "quantity") {
           aVal = a.quantity;
           bVal = b.quantity;
+        } else if (sortField === "purchasePrice") {
+          aVal = a.purchasePrice;
+          bVal = b.purchasePrice;
+        } else if (sortField === "currentPrice") {
+          aVal = a.currentPrice;
+          bVal = b.currentPrice;
         } else if (sortField === "profitLoss") {
           aVal = a.currentPrice * a.quantity - a.purchasePrice * a.quantity;
           bVal = b.currentPrice * b.quantity - b.purchasePrice * b.quantity;
@@ -1029,6 +1035,34 @@ export default function Home() {
                       >
                         Quantity
                         {sortField === "quantity" && <ArrowUpDown size={16} />}
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (sortField === "purchasePrice") {
+                            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                          } else {
+                            setSortField("purchasePrice");
+                            setSortOrder("asc");
+                          }
+                        }}
+                        className={`px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2 ${sortField === "purchasePrice" ? (theme === "dark" ? "bg-blue-600 text-white" : "bg-blue-500 text-white") : theme === "dark" ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-200 text-gray-700 hover:bg-gray-300"}`}
+                      >
+                        Bought At
+                        {sortField === "purchasePrice" && <ArrowUpDown size={16} />}
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (sortField === "currentPrice") {
+                            setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+                          } else {
+                            setSortField("currentPrice");
+                            setSortOrder("asc");
+                          }
+                        }}
+                        className={`px-4 py-2 rounded-lg font-semibold transition-colors flex items-center gap-2 ${sortField === "currentPrice" ? (theme === "dark" ? "bg-blue-600 text-white" : "bg-blue-500 text-white") : theme === "dark" ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-200 text-gray-700 hover:bg-gray-300"}`}
+                      >
+                        Current Price
+                        {sortField === "currentPrice" && <ArrowUpDown size={16} />}
                       </button>
                       <button
                         onClick={() => {
